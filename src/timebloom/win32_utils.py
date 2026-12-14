@@ -94,31 +94,32 @@ def set_win32_topmost(hwnd: int, topmost: bool) -> bool:
         ]
         fn.restype = wintypes.BOOL
 
-        # On 64-bit Windows, HWND_TOPMOST (-1) and HWND_NOTOPMOST (-2) must be pointer-sized
+        get_long = user32.GetWindowLongW
+        get_long.argtypes = [wintypes.HWND, ctypes.c_int]
+        get_long.restype = ctypes.c_long
+
+        HWND_TOP = wintypes.HWND(0)
         HWND_TOPMOST = wintypes.HWND(-1)
         HWND_NOTOPMOST = wintypes.HWND(-2)
         SWP_NOMOVE = 0x0002
         SWP_NOSIZE = 0x0001
+        SWP_SHOWWINDOW = 0x0040
         SWP_NOACTIVATE = 0x0010
 
-        ok = bool(
-            fn(
-                wintypes.HWND(hwnd),
-                HWND_TOPMOST if topmost else HWND_NOTOPMOST,
-                0,
-                0,
-                0,
-                0,
-                SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
-            )
-        )
+        hw = wintypes.HWND(hwnd)
+        if topmost:
+            ok = bool(fn(hw, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW))
+        else:
+            ok = bool(fn(hw, HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE))
+            # Keep window cleanly in front of other normal windows right after unpinning
+            fn(hw, HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE)
+
         if not ok:
             return False
 
-        # Verify WS_EX_TOPMOST actually took effect
         GWL_EXSTYLE = -20
         WS_EX_TOPMOST = 0x00000008
-        ex_style = user32.GetWindowLongW(wintypes.HWND(hwnd), GWL_EXSTYLE)
+        ex_style = get_long(hw, GWL_EXSTYLE)
         return bool(ex_style & WS_EX_TOPMOST) == bool(topmost)
     except Exception:
         return False

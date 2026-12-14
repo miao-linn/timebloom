@@ -182,8 +182,13 @@ class GardenWindow(QtWidgets.QMainWindow):
 
     def apply_pin(self, flag: bool) -> None:
         self.always_on_top = bool(flag)
-        ok = set_win32_topmost(int(self.winId()), self.always_on_top)
-        if not ok:
+        handle = self.windowHandle()
+        if handle is not None:
+            handle.setFlag(Qt.WindowStaysOnTopHint, self.always_on_top)
+        hwnd = int(self.winId())
+        enable_native_dwm_frameless(hwnd)
+        ok = set_win32_topmost(hwnd, self.always_on_top)
+        if not ok and handle is None:
             flags = self.windowFlags()
             if self.always_on_top:
                 flags |= Qt.WindowStaysOnTopHint
@@ -191,6 +196,9 @@ class GardenWindow(QtWidgets.QMainWindow):
                 flags &= ~Qt.WindowStaysOnTopHint
             self.setWindowFlags(flags)
             self.show()
+            enable_native_dwm_frameless(int(self.winId()))
+        if self.always_on_top:
+            self.raise_()
         self._rebuild_tray_menu()
 
     def apply_window_mode(self, mode: str) -> None:
