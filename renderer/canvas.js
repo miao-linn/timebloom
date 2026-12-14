@@ -358,6 +358,8 @@
       // Focus Easter-egg cameo (meteor / glowing butterfly / sky lantern)
       this.cameo = null;
       this.cameoCooldown = 45;
+      this._resizing = false;
+      this._frameCounter = 0;
 
       // Particle pools
       this.raindrops = [];
@@ -487,14 +489,21 @@
       this.pillCtx = canvas ? canvas.getContext('2d') : null;
     }
 
+    setResizing(flag) {
+      this._resizing = Boolean(flag);
+    }
+
     start() {
       if (this.rafId) return;
       const loop = () => {
-        this.time += 1 / 60;
-        this.stepParticles();
-        this.draw();
-        if (this.pillCanvas && this.state.pillMode) {
-          this.drawPillAvatar();
+        this._frameCounter++;
+        if (!this._resizing || this._frameCounter % 3 === 0) {
+          this.time += this._resizing ? 3 / 60 : 1 / 60;
+          this.stepParticles();
+          this.draw();
+          if (this.pillCanvas && this.state.pillMode) {
+            this.drawPillAvatar();
+          }
         }
         this.rafId = requestAnimationFrame(loop);
       };

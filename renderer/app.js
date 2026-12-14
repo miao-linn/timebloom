@@ -115,6 +115,9 @@
     setLanguage(lang) {
       if (qtBridge && qtBridge.setLanguage) qtBridge.setLanguage(lang);
     },
+    setBgColor(hexColor) {
+      if (qtBridge && qtBridge.setBgColor) qtBridge.setBgColor(hexColor);
+    },
     getAutoStart() {
       return new Promise((resolve) => {
         if (qtBridge && qtBridge.getAutoStart) {
@@ -1546,6 +1549,8 @@
       document.body.setAttribute('data-theme', valid);
     }
     document.body.classList.toggle('light-theme', Boolean(themeObj && themeObj.light));
+    const bgDeep = getComputedStyle(document.body).getPropertyValue('--bg-deep').trim();
+    if (bgDeep) hostAPI.setBgColor(bgDeep);
   }
 
   function applyDecorFoldState() {
@@ -1861,6 +1866,12 @@
       } else if (action.type === 'maximized-changed') {
         windowState.maximized = Boolean(action.value);
         applyWindowUIState();
+      } else if (action.type === 'resizing') {
+        const isResizing = Boolean(action.value);
+        document.body.classList.toggle('resizing', isResizing);
+        if (stageRenderer && stageRenderer.setResizing) {
+          stageRenderer.setResizing(isResizing);
+        }
       } else if (action.type === 'toggle-timer') {
         startOrPauseTimer();
       }

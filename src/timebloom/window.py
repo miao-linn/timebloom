@@ -34,7 +34,8 @@ from .icons import create_pixel_sprout_icon, ensure_icon_assets
 from .win32_utils import (
     apply_win32_taskbar_icon,
     bring_win32_window_to_front,
-    enable_win32_taskbar_toggle,
+    enable_native_dwm_frameless,
+    inspect_win32_native_message,
     set_win32_topmost,
 )
 
@@ -59,12 +60,12 @@ class GardenWindow(QtWidgets.QMainWindow):
         self.app_icon = create_pixel_sprout_icon()
         self.setWindowTitle(APP_WINDOW_TITLE)
         self.setWindowIcon(self.app_icon)
-        self.setWindowFlags(Qt.FramelessWindowHint | Qt.Window | Qt.WindowMinimizeButtonHint)
+        self.setWindowFlags(Qt.FramelessWindowHint | Qt.Window)
         self.setAttribute(Qt.WA_DeleteOnClose, False)
         self.setMinimumSize(NORMAL_MIN_W, NORMAL_MIN_H)
         self.resize(NORMAL_WIDTH, NORMAL_HEIGHT)
-        self.setStyleSheet("QMainWindow { background: #141413; }")
-        enable_win32_taskbar_toggle(int(self.winId()))
+        self.setStyleSheet("QMainWindow { background: #171d1a; }")
+        enable_native_dwm_frameless(int(self.winId()))
         apply_win32_taskbar_icon(int(self.winId()), self.ico_path)
 
         # WebEngine setup
@@ -261,9 +262,28 @@ class GardenWindow(QtWidgets.QMainWindow):
                 json.dumps({"type": "maximized-changed", "value": self.isMaximized()})
             )
 
+    def apply_bg_color(self, hex_color: str) -> None:
+        col = QtGui.QColor(hex_color or "#171d1a")
+        if col.isValid():
+            self.setStyleSheet(f"QMainWindow {{ background: {col.name()}; }}")
+            self.page.setBackgroundColor(col)
+
     def showEvent(self, event: QtGui.QShowEvent) -> None:
         super().showEvent(event)
-        enable_win32_taskbar_toggle(int(self.winId()))
+        enable_native_dwm_frameless(int(self.winId()))
+
+    def nativeEvent(self, eventType, message):
+        if eventType in (b"windows_generic_MSG", "windows_generic_MSG"):
+            kind, res = inspect_win32_native_message(message)
+            if kind == "nccalcsize":
+                return True, res
+            if kind == "enter_sizemove":
+                if hasattr(self, "bridge") and self.bridge is not None:
+                    self.bridge.trayAction.emit(json.dumps({"type": "resizing", "value": True}))
+            elif kind == "exit_sizemove":
+                if hasattr(self, "bridge") and self.bridge is not None:
+                    self.bridge.trayAction.emit(json.dumps({"type": "resizing", "value": False}))
+        return super().nativeEvent(eventType, message)
 
     def changeEvent(self, event: QtCore.QEvent) -> None:
         super().changeEvent(event)

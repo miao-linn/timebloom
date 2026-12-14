@@ -127,3 +127,7 @@ class GardenBridge(QtCore.QObject):
     @pyqtSlot(str)
     def setLanguage(self, lang: str) -> None:
         self._window.apply_language(lang)
+
+    @pyqtSlot(str)
+    def setBgColor(self, hex_color: str) -> None:
+        self._window.apply_bg_color(hex_color)

@@ -491,6 +491,12 @@ body.maximized .resize-edge {
   display: none !important;
 }
 
+/* Pause CSS transitions during live Win32 edge resize for butter-smooth dragging */
+body.resizing,
+body.resizing * {
+  transition: none !important;
+}
+
 .win-btn {
   height: 26px;
   min-width: 28px;
@@ -548,6 +554,7 @@ body.maximized .resize-edge {
   min-width: 0;
   overflow-y: auto;
   overflow-x: hidden;
+  contain: layout style;
 }
 
 .stage-panel > * + * {
@@ -1230,7 +1237,9 @@ body.maximized .resize-edge {
   display: flex;
   flex-direction: column;
   min-height: 0;
+  min-width: 0;
   overflow: hidden;
+  contain: layout style;
 }
 
 .tab-bar {

@@ -1,6 +1,7 @@
 """Windows-specific desktop helpers (topmost, 8-edge resize, taskbar icon, autostart, shortcut)."""
 
 import ctypes
+from ctypes import wintypes
 import subprocess
 import sys
 from pathlib import Path
@@ -128,14 +129,53 @@ def start_win32_edge_resize(hwnd: int, edge: str) -> bool:
         return False
 
 
-def enable_win32_taskbar_toggle(hwnd: int) -> None:
-    """Add WS_MINIMIZEBOX (without WS_SYSMENU) so taskbar click toggles minimize AND 8-edge resize works."""
+class _MARGINS(ctypes.Structure):
+    _fields_ = [
+        ("cxLeftWidth", ctypes.c_int),
+        ("cxRightWidth", ctypes.c_int),
+        ("cyTopHeight", ctypes.c_int),
+        ("cyBottomHeight", ctypes.c_int),
+    ]
+
+
+class _NCCALCSIZE_PARAMS(ctypes.Structure):
+    _fields_ = [("rgrc", wintypes.RECT * 3), ("lppos", ctypes.c_void_p)]
+
+
+class _WIN_MSG(ctypes.Structure):
+    _fields_ = [
+        ("hwnd", wintypes.HWND),
+        ("message", wintypes.UINT),
+        ("wParam", ctypes.c_size_t),
+        ("lParam", ctypes.c_ssize_t),
+        ("time", wintypes.DWORD),
+        ("pt", wintypes.POINT),
+    ]
+
+
+WM_NCCALCSIZE = 0x0083
+WM_ENTERSIZEMOVE = 0x0231
+WM_EXITSIZEMOVE = 0x0232
+
+
+def enable_native_dwm_frameless(hwnd: int) -> None:
+    """Enable native Win32 frame flags + DWM shadow & smooth minimize/maximize/restore animations.
+
+    Pairs with `handle_win32_native_event` (WM_NCCALCSIZE) to hide the native titlebar
+    while retaining GPU-accelerated Windows 10/11 animations, Aero Snap, taskbar toggle,
+    and smooth native 8-direction resizing.
+    """
     if sys.platform != "win32":
         return
     try:
         user32 = ctypes.windll.user32
+        dwmapi = ctypes.windll.dwmapi
         GWL_STYLE = -16
+        WS_CAPTION = 0x00C00000
+        WS_THICKFRAME = 0x00040000
         WS_MINIMIZEBOX = 0x00020000
+        WS_MAXIMIZEBOX = 0x00010000
+        WS_SYSMENU = 0x00080000
         SWP_NOMOVE = 0x0002
         SWP_NOSIZE = 0x0001
         SWP_NOZORDER = 0x0004
@@ -143,9 +183,9 @@ def enable_win32_taskbar_toggle(hwnd: int) -> None:
         SWP_NOACTIVATE = 0x0010
 
         style = user32.GetWindowLongW(hwnd, GWL_STYLE)
-        new_style = style | WS_MINIMIZEBOX
-        if new_style != style:
-            user32.SetWindowLongW(hwnd, GWL_STYLE, new_style)
+        wanted = WS_CAPTION | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_SYSMENU
+        if (style & wanted) != wanted:
+            user32.SetWindowLongW(hwnd, GWL_STYLE, style | wanted)
             user32.SetWindowPos(
                 hwnd,
                 0,
@@ -155,8 +195,81 @@ def enable_win32_taskbar_toggle(hwnd: int) -> None:
                 0,
                 SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_FRAMECHANGED | SWP_NOACTIVATE,
             )
+
+        # Bottom 1px DWM margin activates native shadow + smooth zoom/fade animations
+        # without ever drawing a white line along the top edge.
+        margins = _MARGINS(0, 0, 0, 1)
+        dwmapi.DwmExtendFrameIntoClientArea(hwnd, ctypes.byref(margins))
+
+        # Disable forced corner rounding so our crisp 2px pixel border stays razor-sharp
+        DWMWA_WINDOW_CORNER_PREFERENCE = 33
+        DWMWCP_DONOTROUND = ctypes.c_int(1)
+        dwmapi.DwmSetWindowAttribute(
+            hwnd,
+            DWMWA_WINDOW_CORNER_PREFERENCE,
+            ctypes.byref(DWMWCP_DONOTROUND),
+            ctypes.sizeof(DWMWCP_DONOTROUND),
+        )
     except Exception:
         pass
+
+
+def _get_maximized_frame_padding(hwnd: int) -> tuple:
+    """Return DPI-accurate (pad_x, pad_y) for maximized WM_NCCALCSIZE inset."""
+    user32 = ctypes.windll.user32
+    SM_CXSIZEFRAME = 32
+    SM_CYSIZEFRAME = 33
+    SM_CXPADDEDBORDER = 92
+    try:
+        dpi = user32.GetDpiForWindow(hwnd)
+        if dpi and hasattr(user32, "GetSystemMetricsForDpi"):
+            pad_b = user32.GetSystemMetricsForDpi(SM_CXPADDEDBORDER, dpi)
+            px = user32.GetSystemMetricsForDpi(SM_CXSIZEFRAME, dpi) + pad_b
+            py = user32.GetSystemMetricsForDpi(SM_CYSIZEFRAME, dpi) + pad_b
+            return px, py
+    except Exception:
+        pass
+    pad_b = user32.GetSystemMetrics(SM_CXPADDEDBORDER)
+    return (
+        user32.GetSystemMetrics(SM_CXSIZEFRAME) + pad_b,
+        user32.GetSystemMetrics(SM_CYSIZEFRAME) + pad_b,
+    )
+
+
+def inspect_win32_native_message(message) -> tuple:
+    """Inspect Win32 MSG from Qt nativeEvent.
+
+    Returns `(kind, handled_result)` where `kind` is:
+      - `'nccalcsize'` (caller should return `(True, 0)`)
+      - `'enter_sizemove'`
+      - `'exit_sizemove'`
+      - `None`
+    """
+    if sys.platform != "win32":
+        return None, 0
+    try:
+        m = _WIN_MSG.from_address(int(message))
+        if m.message == WM_NCCALCSIZE and m.wParam:
+            if ctypes.windll.user32.IsZoomed(m.hwnd):
+                params = _NCCALCSIZE_PARAMS.from_address(m.lParam)
+                px, py = _get_maximized_frame_padding(m.hwnd)
+                params.rgrc[0].left += px
+                params.rgrc[0].top += py
+                params.rgrc[0].right -= px
+                params.rgrc[0].bottom -= py
+            return "nccalcsize", 0
+        if m.message == WM_ENTERSIZEMOVE:
+            return "enter_sizemove", 0
+        if m.message == WM_EXITSIZEMOVE:
+            return "exit_sizemove", 0
+    except Exception:
+        pass
+    return None, 0
+
+
+def enable_win32_taskbar_toggle(hwnd: int) -> None:
+    """Backward-compatible alias delegating to native DWM frameless setup."""
+    enable_native_dwm_frameless(hwnd)
 
 
 def apply_win32_taskbar_icon(hwnd: int, ico_path: Path) -> None:
