@@ -907,6 +907,7 @@
       bloomedPlant: timer.bloomedPlant,
       withered: timer.withered,
       overwatered: Date.now() < stageWaterState.cooldownUntil,
+      overwaterUntil: stageWaterState.cooldownUntil || 0,
       scene: saveData.scene || 'greenhouse',
       potStyle: saveData.potStyle || 'auto',
       companion: saveData.companion || (saveData.showCat === false ? 'none' : 'orange_cat'),

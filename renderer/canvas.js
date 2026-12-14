@@ -936,15 +936,57 @@
       const potTopY = H - 39;
       const scale = 2;
 
-      if (this.state.overwatered) {
-        ctx.fillStyle = 'rgba(72, 168, 214, 0.55)';
-        ctx.fillRect(cx - 17, H - 18, 34, 4);
-        ctx.fillStyle = 'rgba(150, 224, 255, 0.45)';
-        ctx.fillRect(cx - 13, H - 17, 7, 1);
-        ctx.fillRect(cx + 8, H - 16, 5, 1);
-      } else {
-        ctx.fillStyle = 'rgba(20, 12, 8, 0.35)';
-        ctx.fillRect(cx - 12, H - 18, 24, 3);
+      // Ground shadow under pot
+      ctx.fillStyle = 'rgba(20, 12, 8, 0.35)';
+      ctx.fillRect(cx - 12, H - 18, 24, 3);
+
+      // Natural organic pixel puddle when overwatered — shrinks & evaporates smoothly over 12s
+      const puddleRemain = (this.state.overwaterUntil || 0) - Date.now();
+      const puddleLvl = puddleRemain > 0 ? Math.min(1, puddleRemain / 12000) : 0;
+      if (puddleLvl > 0.01) {
+        const alpha = Math.min(1, puddleLvl * 1.35);
+        const halfW = Math.round(7 + puddleLvl * 10); // shrinks smoothly from 17px -> 7px each side
+        const topHalfW = Math.max(4, halfW - 3);
+        const botHalfW = Math.max(5, halfW - 2);
+
+        // Subtle damp halo absorbed into sill wood/stone
+        ctx.fillStyle = `rgba(28, 68, 92, ${(0.28 * alpha).toFixed(2)})`;
+        ctx.fillRect(cx - halfW - 1, H - 17, (halfW + 1) * 2, 3);
+        ctx.fillRect(cx - botHalfW, H - 14, botHalfW * 2, 1);
+
+        // Main organic stepped puddle silhouette (asymmetric natural contour)
+        ctx.fillStyle = `rgba(68, 162, 212, ${(0.56 * alpha).toFixed(2)})`;
+        ctx.fillRect(cx - topHalfW, H - 18, topHalfW * 2 - 1, 1);
+        ctx.fillRect(cx - halfW, H - 17, halfW * 2, 2);
+        ctx.fillRect(cx - botHalfW + 1, H - 15, botHalfW * 2 - 2, 1);
+
+        // Slightly deeper pool center right around pot base
+        const coreHalf = Math.max(3, Math.round(halfW * 0.62));
+        ctx.fillStyle = `rgba(54, 144, 196, ${(0.42 * alpha).toFixed(2)})`;
+        ctx.fillRect(cx - coreHalf, H - 17, coreHalf * 2, 2);
+
+        // Detached tiny splash droplets around puddle (evaporate first!)
+        if (puddleLvl > 0.42) {
+          const dropA = Math.min(1, (puddleLvl - 0.42) / 0.35);
+          ctx.fillStyle = `rgba(88, 184, 228, ${(0.55 * dropA).toFixed(2)})`;
+          ctx.fillRect(cx - halfW - 4, H - 16, 2, 1);
+          ctx.fillRect(cx + halfW + 2, H - 15, 2, 1);
+          if (puddleLvl > 0.68) {
+            ctx.fillRect(cx - halfW - 2, H - 14, 1, 1);
+            ctx.fillRect(cx + halfW + 4, H - 17, 1, 1);
+          }
+        }
+
+        // Gentle shimmering water surface highlight
+        if (puddleLvl > 0.2) {
+          const shimmer = 0.32 + 0.22 * Math.sin(this.time * 5.2);
+          const shimShift = Math.round(Math.sin(this.time * 2.2));
+          ctx.fillStyle = `rgba(184, 236, 255, ${(shimmer * alpha).toFixed(2)})`;
+          const leftSpan = Math.max(2, Math.round(puddleLvl * 5));
+          const rightSpan = Math.max(2, Math.round(puddleLvl * 4));
+          ctx.fillRect(cx - halfW + 3 + shimShift, H - 17, leftSpan, 1);
+          ctx.fillRect(cx + Math.max(2, halfW - rightSpan - 3) - shimShift, H - 16, rightSpan, 1);
+        }
       }
 
       let sprite;
