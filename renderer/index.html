@@ -1,0 +1,542 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>拾光花开 · Timebloom</title>
+  <link rel="stylesheet" href="styles.css" />
+  <script src="qrc:///qtwebchannel/qwebchannel.js"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Custom Draggable Titlebar -->
+    <header class="titlebar" id="titlebar">
+      <div class="title-left">
+        <div class="brand">
+          <img class="brand-logo" src="logo.png" alt="Timebloom" />
+          <span data-i18n="brandName">拾光花开</span>
+        </div>
+        <div class="header-pills">
+          <span class="stat-pill"><span data-i18n="hdrStreakPrefix">🔥 连续</span><strong id="hdr-streak">0</strong><span data-i18n="hdrStreakSuffix">天</span></span>
+          <span class="stat-pill"><span data-i18n="hdrTodayPrefix">⏱️ 今日</span><strong id="hdr-today-min">0</strong><span data-i18n="hdrTodaySuffix">分钟</span></span>
+          <span class="stat-pill">🪴<strong id="hdr-plants">0</strong><span data-i18n="hdrPlantsSuffix">株</span></span>
+        </div>
+      </div>
+
+      <div class="title-controls" id="title-controls">
+        <button class="win-btn" id="btn-settings" data-i18n-title="tipSettings" title="应用设置（语言 / 开机自启 / 桌面快捷方式）">
+          ⚙️<span class="btn-label"> <span data-i18n="btnSettings">设置</span></span>
+        </button>
+        <button class="win-btn" id="btn-pill" data-i18n-title="tipPill" title="超迷你胶囊条（仅显示时间与陪伴角色）">
+          💊<span class="btn-label"> <span data-i18n="btnPill">胶囊条</span></span>
+        </button>
+        <button class="win-btn" id="btn-mini" data-i18n-title="tipMini" title="切换迷你挂件模式（悬浮在屏幕角落）">
+          🪴<span class="btn-label"> <span data-i18n="btnMini">迷你挂件</span></span>
+        </button>
+        <button class="win-btn" id="btn-pin" data-i18n-title="tipPin" title="窗口置顶常驻">
+          📌<span class="btn-label"> <span data-i18n="btnPin">置顶</span></span>
+        </button>
+        <span class="title-divider"></span>
+        <div class="std-win-group">
+          <button class="win-btn std-btn" id="btn-min" data-i18n-title="tipMin" title="最小化" aria-label="最小化">
+            <svg width="10" height="10" viewBox="0 0 10 10"><rect x="1" y="5" width="8" height="1.2" fill="currentColor"/></svg>
+          </button>
+          <button class="win-btn std-btn" id="btn-max" data-i18n-title="tipMax" title="最大化" aria-label="最大化">
+            <svg class="icon-max" width="10" height="10" viewBox="0 0 10 10"><rect x="1.2" y="1.2" width="7.6" height="7.6" fill="none" stroke="currentColor" stroke-width="1.2"/></svg>
+            <svg class="icon-restore" width="10" height="10" viewBox="0 0 10 10" style="display:none;"><path d="M3 3V1.2h5.8V7H7M1.2 3H7v5.8H1.2z" fill="none" stroke="currentColor" stroke-width="1.2"/></svg>
+          </button>
+          <button class="win-btn std-btn close-btn" id="btn-close" data-i18n-title="tipClose" title="隐藏到系统托盘（右键托盘可退出）" aria-label="关闭">
+            <svg width="10" height="10" viewBox="0 0 10 10"><path d="M1.5 1.5l7 7M8.5 1.5l-7 7" stroke="currentColor" stroke-width="1.3" stroke-linecap="square"/></svg>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Workspace -->
+    <main class="workspace">
+      <!-- Left: Pixel Greenhouse Stage + Pomodoro Controls -->
+      <section class="stage-panel">
+        <div class="canvas-frame">
+          <canvas id="stage-canvas" width="160" height="112"></canvas>
+          <div class="stage-overlay-top">
+            <span class="stage-badge" id="stage-badge">🌱 准备播种</span>
+            <div class="weather-chips" id="weather-chips"></div>
+          </div>
+          <div class="companion-bubble" id="companion-bubble"></div>
+          <button class="water-btn" id="btn-water-stage" data-i18n-title="waterTip" title="给小苗浇水打气">💧 浇水</button>
+          <button class="scene-quick-btn" id="btn-cycle-scene" title="一键切换温室背景场景">🌿 阳光温室</button>
+        </div>
+
+        <div class="timer-card">
+          <div class="timer-row">
+            <div class="timer-display" id="timer-display">25:00</div>
+            <span class="timer-mode-label" id="timer-mode-label">🌱 专注种花</span>
+          </div>
+          <div class="progress-track">
+            <div class="progress-fill" id="progress-fill"></div>
+          </div>
+        </div>
+
+        <!-- Harvest Celebration Banner -->
+        <div class="harvest-banner" id="harvest-banner">
+          <div class="harvest-text" id="harvest-text"></div>
+          <button class="win-btn" id="btn-harvest-next" data-i18n="btnContinue">继续</button>
+        </div>
+
+        <!-- Timer Presets -->
+        <div class="presets-block">
+          <div class="section-label">
+            <span class="label-with-tip">
+              <span data-i18n="secDuration">专注时长</span>
+              <span class="help-dot" data-i18n-tip="tipDuration" data-tip="单次专注满 10 分钟可解锁图鉴并收入温室，时长越久越易种出稀有/传说品种">?</span>
+            </span>
+          </div>
+          <div class="chip-row" id="preset-chips">
+            <button class="chip active" data-mode="focus" data-sec="1500" data-i18n="preset25">专注 25m</button>
+            <button class="chip" data-mode="focus" data-sec="3000" data-i18n="preset50">深度 50m</button>
+            <button class="chip" data-mode="break" data-sec="300" data-i18n="presetShortBreak">短休 5m</button>
+            <button class="chip" data-mode="break" data-sec="900" data-i18n="presetLongBreak">长休 15m</button>
+            <button class="chip" data-mode="custom" data-sec="0" data-i18n="presetCustom">自定义</button>
+            <button class="chip" data-mode="cycle" data-sec="0" id="chip-cycle-mode" data-i18n="presetCycle">🔁 循环</button>
+            <button class="chip demo-chip" data-mode="focus" data-sec="10" data-i18n="presetDemo" data-i18n-title="tipDemo" title="10秒快速体验发芽开花！">✨ 10s试种</button>
+          </div>
+          <div class="custom-time-row" id="custom-time-row">
+            <select id="custom-mode-select">
+              <option value="focus" data-i18n="optFocus">专注</option>
+              <option value="break" data-i18n="optBreak">休息</option>
+            </select>
+            <input type="number" id="custom-min-input" min="1" max="180" value="35" />
+            <span style="font-size:11px; color:var(--text-muted);" data-i18n="unitMin">分</span>
+            <input type="text" id="custom-name-input" maxlength="10" data-i18n-placeholder="placeholderNameOpt" placeholder="名称(可选)" />
+            <button class="chip active" id="btn-apply-custom" data-i18n="btnApply">应用</button>
+            <button class="chip demo-chip" id="btn-save-timer-preset" data-i18n="btnSaveTimerPreset">+ 存预设</button>
+          </div>
+          <div class="cycle-panel" id="cycle-config-row">
+            <div class="cycle-line">
+              <span data-i18n="cycleFocusLbl">专注</span>
+              <input type="number" id="cycle-focus-min" min="1" max="180" value="25" />
+              <span data-i18n="cycleBreakLbl">分 → 休息</span>
+              <input type="number" id="cycle-break-min" min="1" max="60" value="5" />
+              <span data-i18n="cycleTimesLbl">分 ×</span>
+              <select id="cycle-rounds-select">
+                <option value="2">2</option>
+                <option value="3">3</option>
+                <option value="4" selected>4</option>
+                <option value="6">6</option>
+                <option value="8">8</option>
+                <option value="0">∞</option>
+              </select>
+            </div>
+            <div class="cycle-line cycle-line-bottom">
+              <label class="cycle-check">
+                <input type="checkbox" id="cycle-auto-next" checked />
+                <span data-i18n="cycleAutoNext">自动连播下一阶段</span>
+              </label>
+              <div class="cycle-btns">
+                <button class="chip active" id="btn-start-cycle" data-i18n="btnStartCycle">▶ 启动循环</button>
+                <button class="chip" id="btn-stop-cycle" style="display:none; color:#ffb4a2; border-color:var(--coral);" data-i18n="btnStopCycle">⏹ 结束循环</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Focus Tags -->
+        <div class="tags-block">
+          <div class="section-label">
+            <span class="label-with-tip">
+              <span data-i18n="secTags">专注标签</span>
+              <span class="help-dot" data-i18n-tip="tipTags" data-tip="选中的标签会刻在收获植物的出生档案里">?</span>
+            </span>
+          </div>
+          <div class="chip-row" id="tag-chips">
+            <button class="chip active" data-tag="编程">💻 <span class="tag-text">编程</span></button>
+            <button class="chip" data-tag="学习">📚 <span class="tag-text">学习</span></button>
+            <button class="chip" data-tag="阅读">📖 <span class="tag-text">阅读</span></button>
+            <button class="chip" data-tag="写作">✍️ <span class="tag-text">写作</span></button>
+            <button class="chip" data-tag="工作">💼 <span class="tag-text">工作</span></button>
+          </div>
+        </div>
+
+        <!-- Action Row -->
+        <div class="action-row">
+          <button class="pixel-btn" id="btn-start">🌱 开始种花</button>
+          <button class="pixel-btn secondary" id="btn-reset" data-i18n="btnReset">重置</button>
+          <button class="pixel-btn danger" id="btn-abandon" style="display: none;" data-i18n="btnAbandon">放弃</button>
+        </div>
+
+        <!-- Mini Widget Volume Slider Bar (visible in mini-mode) -->
+        <div class="mini-vol-bar" id="mini-vol-bar">
+          <button class="mini-vol-btn" id="btn-mini-mute">🔊</button>
+          <input type="range" id="mini-master-volume" min="0" max="100" value="75" />
+          <span class="vol-pct" id="mini-vol-pct">75%</span>
+        </div>
+      </section>
+
+      <!-- Right: Tabs (White Noise / My Garden / Decor / Almanac & Stats) -->
+      <section class="right-panel">
+        <nav class="tab-bar">
+          <button class="tab-btn active" data-tab="sound">
+            <span data-i18n="tabSound">🎵 白噪音</span> <span class="tab-badge" id="tab-sound-count">0</span>
+          </button>
+          <button class="tab-btn" data-tab="garden">
+            <span data-i18n="tabGarden">🪴 小花园</span> <span class="tab-badge" id="tab-garden-count">0</span>
+          </button>
+          <button class="tab-btn" data-tab="decor">
+            <span data-i18n="tabDecor">🎨 装扮</span>
+          </button>
+          <button class="tab-btn" data-tab="almanac">
+            <span data-i18n="tabAlmanac">📖 图鉴</span> <span class="tab-badge" id="tab-almanac-count">0/20</span>
+          </button>
+        </nav>
+
+        <!-- Tab 1: Soundscape Mixer -->
+        <div class="tab-pane active" id="pane-sound">
+          <div>
+            <div class="section-label">
+              <span class="label-with-tip">
+                <span data-i18n="secSoundPresets">默认氛围预设</span>
+                <span class="help-dot" data-i18n-tip="tipSoundPresets" data-tip="开启白噪音后会实时联动改变温室天气与粒子特效">?</span>
+              </span>
+              <button class="mini-action-link" id="btn-open-save-sound-preset" data-i18n="btnSaveMix">+ 存当前混音为预设</button>
+            </div>
+            <div class="preset-grid" id="sound-presets"></div>
+          </div>
+
+          <div class="custom-presets-box" id="custom-sound-presets-section">
+            <div class="section-label" style="margin-bottom:6px;">
+              <span data-i18n="secCustomPresets">⭐ 我的自定义白噪音预设</span>
+              <span id="custom-sound-count" style="font-family:var(--font-mono); color:var(--amber);">0</span>
+            </div>
+            <div class="custom-preset-grid" id="custom-sound-presets"></div>
+          </div>
+
+          <div class="master-bar">
+            <button class="mute-btn" id="btn-mute">🔊 声音开</button>
+            <span style="font-size:11.5px; color:var(--text-sub); white-space:nowrap;" data-i18n="masterVol">主音量</span>
+            <input type="range" id="master-volume" min="0" max="100" value="75" />
+            <span class="vol-pct" id="master-vol-pct">75%</span>
+          </div>
+
+          <div class="sound-grid" id="sound-grid"></div>
+        </div>
+
+        <!-- Tab 2: My Pixel Garden -->
+        <div class="tab-pane" id="pane-garden">
+          <div class="garden-header">
+            <div class="garden-summary" id="garden-summary"></div>
+            <button class="chip" id="btn-clear-withered" style="display:none;" data-i18n="btnClearWithered">🧹 清理枯草</button>
+          </div>
+          <div class="garden-grid" id="garden-grid"></div>
+        </div>
+
+        <!-- Tab 3: Decor Studio (Scenes, UI Themes, Pots, Companions) -->
+        <div class="tab-pane" id="pane-decor">
+          <div class="decor-section" data-decor-sec="scenes">
+            <div class="decor-fold-bar" role="button" tabindex="0">
+              <div class="decor-fold-left">
+                <span class="fold-arrow">▾</span>
+                <span data-i18n="secScenes">🖼️ 温室背景场景</span>
+                <span class="help-dot" data-i18n-tip="tipScenes" data-tip="切换不同画风的动态像素窗景，也可以直接点画布右下角快速轮换">?</span>
+              </div>
+              <span class="decor-fold-badge" id="badge-decor-scenes"></span>
+            </div>
+            <div class="decor-fold-body">
+              <div class="decor-scene-grid" id="decor-scene-grid"></div>
+            </div>
+          </div>
+
+          <div class="decor-section" data-decor-sec="themes">
+            <div class="decor-fold-bar" role="button" tabindex="0">
+              <div class="decor-fold-left">
+                <span class="fold-arrow">▾</span>
+                <span data-i18n="secThemes">🎨 界面配色主题</span>
+              </div>
+              <span class="decor-fold-badge" id="badge-decor-themes"></span>
+            </div>
+            <div class="decor-fold-body">
+              <div class="decor-theme-grid" id="decor-theme-grid"></div>
+            </div>
+          </div>
+
+          <div class="decor-section" data-decor-sec="pots">
+            <div class="decor-fold-bar" role="button" tabindex="0">
+              <div class="decor-fold-left">
+                <span class="fold-arrow">▾</span>
+                <span data-i18n="secPots">🪴 花盆款式</span>
+                <span class="help-dot" data-i18n-tip="tipPots" data-tip="选「随稀有度」时不同稀有度植物会自动匹配专属花盆；也可固定成你最喜欢的款式">?</span>
+              </div>
+              <span class="decor-fold-badge" id="badge-decor-pots"></span>
+            </div>
+            <div class="decor-fold-body">
+              <div class="decor-pot-grid" id="decor-pot-grid"></div>
+            </div>
+          </div>
+
+          <div class="decor-section" data-decor-sec="companions">
+            <div class="decor-fold-bar" role="button" tabindex="0">
+              <div class="decor-fold-left">
+                <span class="fold-arrow">▾</span>
+                <span data-i18n="secCompanions">✨ 窗台陪伴角色</span>
+                <span class="help-dot" data-i18n-tip="tipCompanions" data-tip="切换陪你专注的窗台小家伙，直接点击画布里的角色可互动触发专属音效与台词">?</span>
+              </div>
+              <span class="decor-fold-badge" id="badge-decor-companions"></span>
+            </div>
+            <div class="decor-fold-body">
+              <div class="decor-companion-grid" id="decor-companion-grid"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tab 4: Almanac & Stats -->
+        <div class="tab-pane" id="pane-almanac">
+          <div class="metrics-grid">
+            <div class="metric-card">
+              <span class="metric-label" data-i18n="metricTodayMin">今日专注</span>
+              <span class="metric-val green" id="stat-today-min">0m</span>
+            </div>
+            <div class="metric-card">
+              <span class="metric-label" data-i18n="metricTodayCount">今日收获</span>
+              <span class="metric-val" id="stat-today-count">0</span>
+            </div>
+            <div class="metric-card">
+              <span class="metric-label" data-i18n="metricStreak">连续天数</span>
+              <span class="metric-val" id="stat-streak">0天</span>
+            </div>
+            <div class="metric-card">
+              <span class="metric-label" data-i18n="metricTotal">累计专注</span>
+              <span class="metric-val green" id="stat-total-min">0m</span>
+            </div>
+          </div>
+
+          <div class="goal-box">
+            <div class="section-label" style="margin-bottom:6px;">
+              <span id="rpg-level-title" style="color:var(--amber); font-weight:700;">🌱 Lv.1 见习园丁</span>
+              <span id="rpg-exp-text" style="font-family:var(--font-mono); color:var(--text-sub);">EXP 0 / 150</span>
+            </div>
+            <div class="progress-track">
+              <div class="progress-fill exp-fill" id="rpg-exp-fill"></div>
+            </div>
+          </div>
+
+          <div class="goal-box">
+            <div class="section-label" style="margin-bottom:6px;">
+              <span data-i18n="secGoal">🎯 今日专注目标</span>
+              <span id="goal-progress-text" style="font-family:var(--font-mono); color:var(--amber);">0 / 60</span>
+            </div>
+            <div class="progress-track">
+              <div class="progress-fill" id="goal-progress-fill"></div>
+            </div>
+          </div>
+
+          <div class="chart-box">
+            <div class="section-label">
+              <span data-i18n="secWeekChart">近 7 天专注记录（分钟）</span>
+              <span id="stat-week-total" style="color:var(--green); font-family:var(--font-mono);">0m</span>
+            </div>
+            <div class="chart-bars" id="chart-bars"></div>
+          </div>
+
+          <div>
+            <div class="section-label">
+              <span class="label-with-tip">
+                <span data-i18n="secAlmanac">像素植物图鉴</span>
+                <span class="help-dot" data-i18n-tip="tipAlmanac" data-tip="共 20 种像素植物，单次专注越久越容易遇见史诗与传说品种">?</span>
+              </span>
+            </div>
+            <div class="almanac-grid" id="almanac-grid"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Ultra-Compact Pill Widget Bar (shown only in body.pill-mode) -->
+    <div class="pill-widget" id="pill-widget">
+      <button class="pill-avatar-btn" id="pill-avatar-btn" data-i18n-title="pillAvatarTip" title="点我互动～">
+        <canvas id="pill-avatar-canvas" width="28" height="28"></canvas>
+      </button>
+      <div class="pill-center">
+        <div class="pill-top-row">
+          <span class="pill-timer" id="pill-timer-display">25:00</span>
+          <span class="pill-tag" id="pill-mode-tag">专注</span>
+        </div>
+        <div class="pill-progress-track">
+          <div class="progress-fill" id="pill-progress-fill"></div>
+        </div>
+      </div>
+      <div class="pill-controls">
+        <button class="pill-btn primary" id="pill-btn-play" data-i18n-title="pillPlayTip" title="开始 / 暂停">▶</button>
+        <button class="pill-btn" id="pill-btn-pin" data-i18n-title="tipPin" title="置顶常驻">📌</button>
+        <button class="pill-btn" id="pill-btn-mini" data-i18n-title="pillMiniTip" title="切换迷你花盆">🪴</button>
+        <button class="pill-btn" id="pill-btn-expand" data-i18n-title="pillExpandTip" title="恢复完整视图">🪟</button>
+      </div>
+    </div>
+
+    <!-- 8-Direction Window Edge & Corner Resize Handles -->
+    <div class="resize-edge resize-n" data-edge="n"></div>
+    <div class="resize-edge resize-s" data-edge="s"></div>
+    <div class="resize-edge resize-w" data-edge="w"></div>
+    <div class="resize-edge resize-e" data-edge="e"></div>
+    <div class="resize-edge resize-nw" data-edge="nw"></div>
+    <div class="resize-edge resize-ne" data-edge="ne"></div>
+    <div class="resize-edge resize-sw" data-edge="sw"></div>
+    <div class="resize-edge resize-se resize-grip" id="resize-grip" data-edge="se"></div>
+  </div>
+
+  <!-- Plant Detail Modal -->
+  <div class="modal-backdrop" id="plant-modal">
+    <div class="modal-card">
+      <div class="modal-top">
+        <div class="modal-canvas-wrap">
+          <canvas id="modal-plant-canvas" width="76" height="76"></canvas>
+        </div>
+        <div>
+          <h3 id="modal-plant-name" style="font-size:16px; margin-bottom:4px;">向日葵</h3>
+          <div id="modal-plant-en" style="font-size:11px; color:var(--text-muted); margin-bottom:6px;">Pixel Sunflower</div>
+          <span class="rarity-badge" id="modal-plant-rarity">普通</span>
+        </div>
+      </div>
+      <div class="modal-quote" id="modal-plant-quote"></div>
+      <div class="modal-meta" id="modal-plant-meta"></div>
+      <div class="modal-actions">
+        <button class="chip" id="modal-btn-water" data-i18n="modalWater">💧 给它浇水</button>
+        <button class="chip" id="modal-btn-delete" style="color:#ffb4a2; border-color:var(--coral);" data-i18n="modalRemove">移除</button>
+        <button class="chip active" id="modal-btn-close" data-i18n="modalClose">关闭</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Save Custom Soundscape Preset Modal -->
+  <div class="modal-backdrop" id="sound-preset-modal">
+    <div class="modal-card" style="width:330px;">
+      <h3 style="font-size:15px;" data-i18n="saveMixTitle">🎵 保存自定义白噪音预设</h3>
+      <div class="preset-preview-box" id="sound-preset-preview"></div>
+      <div class="field-group">
+        <label class="field-label" for="sound-preset-name" data-i18n="saveMixNameLbl">预设名称</label>
+        <input type="text" id="sound-preset-name" class="pixel-input" maxlength="16" data-i18n-placeholder="saveMixPlaceholder" placeholder="例如：深夜写代码 / 雨天午休" />
+      </div>
+      <div class="field-group">
+        <span class="field-label" data-i18n="saveMixIconLbl">选择图标</span>
+        <div class="icon-picker" id="sound-icon-picker">
+          <button type="button" class="icon-opt active" data-icon="🎧">🎧</button>
+          <button type="button" class="icon-opt" data-icon="🌙">🌙</button>
+          <button type="button" class="icon-opt" data-icon="🌧️">🌧️</button>
+          <button type="button" class="icon-opt" data-icon="☕">☕</button>
+          <button type="button" class="icon-opt" data-icon="🔥">🔥</button>
+          <button type="button" class="icon-opt" data-icon="🌲">🌲</button>
+          <button type="button" class="icon-opt" data-icon="💻">💻</button>
+          <button type="button" class="icon-opt" data-icon="✨">✨</button>
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button class="chip" id="sound-preset-cancel" data-i18n="btnCancel">取消</button>
+        <button class="chip active" id="sound-preset-save" data-i18n="btnSavePreset">保存预设</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Settings Modal -->
+  <div class="modal-backdrop" id="settings-modal">
+    <div class="modal-card" style="width:372px;">
+      <h3 style="font-size:15px;" data-i18n="settingsTitle">⚙️ 应用设置</h3>
+
+      <div class="setting-list">
+        <div class="setting-row">
+          <div class="setting-info">
+            <div class="setting-title" data-i18n="setLangTitle">🌐 界面语言 / Language</div>
+            <div class="setting-desc" data-i18n="setLangDesc">中英文即时切换，无需重启应用</div>
+          </div>
+          <div class="lang-toggle" id="lang-toggle">
+            <button type="button" class="lang-btn active" data-lang="zh">中文</button>
+            <button type="button" class="lang-btn" data-lang="en">EN</button>
+          </div>
+        </div>
+
+        <div class="setting-row">
+          <div class="setting-info">
+            <div class="setting-title" data-i18n="setAutoStartTitle">🚀 开机自动启动</div>
+            <div class="setting-desc" data-i18n="setAutoStartDesc">登录 Windows 后自动运行 Timebloom</div>
+          </div>
+          <label class="pixel-switch">
+            <input type="checkbox" id="toggle-autostart" />
+            <span class="switch-track"></span>
+          </label>
+        </div>
+
+        <div class="setting-row sub-setting" id="row-autostart-min">
+          <div class="setting-info">
+            <div class="setting-title" data-i18n="setAutoMinTitle">📥 自启时静默隐藏到托盘</div>
+            <div class="setting-desc" data-i18n="setAutoMinDesc">开机后不弹窗，安静待在右下角托盘</div>
+          </div>
+          <label class="pixel-switch">
+            <input type="checkbox" id="toggle-autostart-min" />
+            <span class="switch-track"></span>
+          </label>
+        </div>
+
+        <div class="setting-row">
+          <div class="setting-info">
+            <div class="setting-title" data-i18n="setGoalTitle">🎯 每日专注目标（分钟）</div>
+            <div class="setting-desc" data-i18n="setGoalDesc">达成目标后会有专属鼓励提示</div>
+          </div>
+          <input type="number" id="setting-daily-goal" class="pixel-input" min="10" max="600" step="10" value="60" style="width:74px; text-align:center; padding:4px 6px;" />
+        </div>
+
+        <div class="setting-row">
+          <div class="setting-info">
+            <div class="setting-title" data-i18n="setAutoBreakTitle">🔄 专注完成后自动切到短休</div>
+            <div class="setting-desc" data-i18n="setAutoBreakDesc">正式收获植物后自动切好 5 分钟休息计时</div>
+          </div>
+          <label class="pixel-switch">
+            <input type="checkbox" id="toggle-auto-break" />
+            <span class="switch-track"></span>
+          </label>
+        </div>
+
+        <div class="setting-row">
+          <div class="setting-info">
+            <div class="setting-title" data-i18n="setShortcutTitle">🖥️ 桌面快捷方式</div>
+            <div class="setting-desc" data-i18n="setShortcutDesc">在桌面生成带小花盆图标的快捷启动方式</div>
+          </div>
+          <button class="chip active" id="btn-create-shortcut" data-i18n="btnCreateShortcut">一键创建</button>
+        </div>
+
+        <div class="setting-row">
+          <div class="setting-info">
+            <div class="setting-title" data-i18n="setResetTitle">🧹 清空花园与图鉴记录</div>
+            <div class="setting-desc" data-i18n="setResetDesc">保留你的自定义预设，仅重置植物和统计</div>
+          </div>
+          <button class="chip" id="btn-reset-garden" style="color:#ffb4a2; border-color:var(--coral);" data-i18n="btnReset">重置</button>
+        </div>
+      </div>
+
+      <div class="modal-actions">
+        <button class="chip active" id="settings-btn-close" data-i18n="btnDone">完成</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Confirm Abandon Modal -->
+  <div class="modal-backdrop" id="confirm-modal">
+    <div class="modal-card" style="width:310px;">
+      <h3 style="font-size:15px;" data-i18n="abandonTitle">🥀 确定放弃这株小苗吗？</h3>
+      <p style="font-size:12.5px; color:var(--text-sub); line-height:1.55;" data-i18n="abandonBody">
+        小苗正在努力长大，现在放弃会让它变成一株垂头小草。也可以先点「暂停」喘口气哦～
+      </p>
+      <div class="modal-actions">
+        <button class="chip active" id="confirm-cancel" data-i18n="abandonCancel">继续专注</button>
+        <button class="chip" id="confirm-ok" style="color:#ffb4a2; border-color:var(--coral);" data-i18n="abandonOk">确认放弃</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Floating Toast & Help Tooltip -->
+  <div class="toast" id="toast"></div>
+  <div class="floating-tip" id="floating-tip"></div>
+
+  <script src="i18n.js"></script>
+  <script src="plants.js"></script>
+  <script src="audio.js"></script>
+  <script src="canvas.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,24 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "timebloom"
+version = "1.3.0"
+description = "Timebloom (拾光花开) — Cozy pixel Pomodoro timer, offline ambient soundscape mixer, and collectible focus garden."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.10"
+dependencies = [
+    "PyQt5>=5.15.0",
+    "PyQtWebEngine>=5.15.0",
+]
+
+[project.scripts]
+timebloom = "timebloom.main:main"
+
+[project.gui-scripts]
+timebloom-gui = "timebloom.main:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
