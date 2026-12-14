@@ -129,14 +129,13 @@ def start_win32_edge_resize(hwnd: int, edge: str) -> bool:
 
 
 def enable_win32_taskbar_toggle(hwnd: int) -> None:
-    """Add WS_MINIMIZEBOX | WS_SYSMENU so clicking the Windows taskbar icon minimizes/restores."""
+    """Add WS_MINIMIZEBOX (without WS_SYSMENU) so taskbar click toggles minimize AND 8-edge resize works."""
     if sys.platform != "win32":
         return
     try:
         user32 = ctypes.windll.user32
         GWL_STYLE = -16
         WS_MINIMIZEBOX = 0x00020000
-        WS_SYSMENU = 0x00080000
         SWP_NOMOVE = 0x0002
         SWP_NOSIZE = 0x0001
         SWP_NOZORDER = 0x0004
@@ -144,7 +143,7 @@ def enable_win32_taskbar_toggle(hwnd: int) -> None:
         SWP_NOACTIVATE = 0x0010
 
         style = user32.GetWindowLongW(hwnd, GWL_STYLE)
-        new_style = style | WS_MINIMIZEBOX | WS_SYSMENU
+        new_style = style | WS_MINIMIZEBOX
         if new_style != style:
             user32.SetWindowLongW(hwnd, GWL_STYLE, new_style)
             user32.SetWindowPos(
