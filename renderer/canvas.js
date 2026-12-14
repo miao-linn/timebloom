@@ -1280,14 +1280,18 @@
       ctx.fillStyle = '#6e4735';
       ctx.fillRect(shipX + 4, shipY + 6, 4, 2);
 
-      // Rolling sunlit sea of fluffy clouds at horizon!
+      // Rolling sunlit sea of fluffy clouds at horizon (soft sky-tinted white so foreground sprites pop)
       const cScroll = Math.floor(this.time * 5) % 36;
-      ctx.fillStyle = '#d9eefc';
-      ctx.fillRect(0, 74, W, 18);
-      ctx.fillStyle = '#ffffff';
+      ctx.fillStyle = '#bdddf5';
+      ctx.fillRect(0, 78, W, 14);
+      ctx.fillStyle = '#d4ebfc';
       for (let cx = -36; cx < W + 36; cx += 36) {
-        ctx.fillRect(cx + cScroll, 68, 26, 8);
-        ctx.fillRect(cx + 5 + cScroll, 64, 14, 5);
+        ctx.fillRect(cx + cScroll, 73, 28, 7);
+      }
+      ctx.fillStyle = '#ebf6ff';
+      for (let cx = -36; cx < W + 36; cx += 36) {
+        ctx.fillRect(cx + 1 + cScroll, 71, 25, 5);
+        ctx.fillRect(cx + 6 + cScroll, 67, 13, 4);
       }
 
       // Cream & brass airship cabin window frame
@@ -1961,10 +1965,10 @@
 
       const rows = [
         '....oo........oo....',
-        '...oppi......ippo...',
-        '...opio.wLw..oipo...',
-        '..oodpwLwwwLwpdood..',
-        '..odppwwwwwwwppddo..',
+        '...oppi.oooo.ippo...',
+        '...opioowLLwooipo...',
+        '..oodpwLwwwwLwpdoo..',
+        '..odppwwwwwwwwppdo..',
         '.oodpphhhphhhppddoo.',
         '.odppphhppppphppddo.',
         '.odppodpppppddppddo.',
