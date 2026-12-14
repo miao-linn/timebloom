@@ -59,18 +59,6 @@ class GardenBridge(QtCore.QObject):
     @pyqtSlot()
     def hideToTray(self) -> None:
         self._window.hide()
-        if not self._window.tray_hint_shown:
-            self._window.tray_hint_shown = True
-            if self._window.lang == "en":
-                self._window.show_notification(
-                    "Timebloom minimized to tray",
-                    "Still growing in the background — click the sprout tray icon anytime.",
-                )
-            else:
-                self._window.show_notification(
-                    "拾光花开已最小化到托盘",
-                    "仍在后台陪伴专注～点击右下角小嫩芽图标可随时唤出。",
-                )
 
     @pyqtSlot()
     def quitApp(self) -> None:

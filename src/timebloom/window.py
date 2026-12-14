@@ -53,7 +53,6 @@ class GardenWindow(QtWidgets.QMainWindow):
         self.mini_mode = False
         self.lang = "zh"
         self.normal_geometry = None
-        self.tray_hint_shown = False
         self._force_quitting = False
 
         self.ico_path = ensure_icon_assets()
