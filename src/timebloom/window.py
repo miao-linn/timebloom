@@ -270,7 +270,10 @@ class GardenWindow(QtWidgets.QMainWindow):
 
     def showEvent(self, event: QtGui.QShowEvent) -> None:
         super().showEvent(event)
-        enable_native_dwm_frameless(int(self.winId()))
+        hwnd = int(self.winId())
+        enable_native_dwm_frameless(hwnd)
+        if self.always_on_top:
+            set_win32_topmost(hwnd, True)
 
     def nativeEvent(self, eventType, message):
         if eventType in (b"windows_generic_MSG", "windows_generic_MSG"):

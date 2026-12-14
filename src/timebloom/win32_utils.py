@@ -77,25 +77,49 @@ def release_mouse_capture() -> None:
 
 
 def set_win32_topmost(hwnd: int, topmost: bool) -> bool:
-    """Toggle Windows HWND_TOPMOST without hiding or flickering the window."""
+    """Toggle Windows HWND_TOPMOST cleanly on 64-bit Windows without flickering."""
     if sys.platform != "win32":
         return False
     try:
-        HWND_TOPMOST = -1
-        HWND_NOTOPMOST = -2
+        user32 = ctypes.windll.user32
+        fn = user32.SetWindowPos
+        fn.argtypes = [
+            wintypes.HWND,
+            wintypes.HWND,
+            ctypes.c_int,
+            ctypes.c_int,
+            ctypes.c_int,
+            ctypes.c_int,
+            wintypes.UINT,
+        ]
+        fn.restype = wintypes.BOOL
+
+        # On 64-bit Windows, HWND_TOPMOST (-1) and HWND_NOTOPMOST (-2) must be pointer-sized
+        HWND_TOPMOST = wintypes.HWND(-1)
+        HWND_NOTOPMOST = wintypes.HWND(-2)
         SWP_NOMOVE = 0x0002
         SWP_NOSIZE = 0x0001
         SWP_NOACTIVATE = 0x0010
-        ctypes.windll.user32.SetWindowPos(
-            hwnd,
-            HWND_TOPMOST if topmost else HWND_NOTOPMOST,
-            0,
-            0,
-            0,
-            0,
-            SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
+
+        ok = bool(
+            fn(
+                wintypes.HWND(hwnd),
+                HWND_TOPMOST if topmost else HWND_NOTOPMOST,
+                0,
+                0,
+                0,
+                0,
+                SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
+            )
         )
-        return True
+        if not ok:
+            return False
+
+        # Verify WS_EX_TOPMOST actually took effect
+        GWL_EXSTYLE = -20
+        WS_EX_TOPMOST = 0x00000008
+        ex_style = user32.GetWindowLongW(wintypes.HWND(hwnd), GWL_EXSTYLE)
+        return bool(ex_style & WS_EX_TOPMOST) == bool(topmost)
     except Exception:
         return False
 
