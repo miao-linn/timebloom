@@ -26,10 +26,13 @@ Turn every focused session into a blooming pixel plant — accompanied by 12 ani
   - **20 collectible plant species** across 4 rarities (Common, Rare, Epic, Legendary), plus a 4-stage live growth animation and 7 customizable pot styles.
   - **Longer focus = higher rarity odds** (sessions of 10+ minutes unlock Almanac entries and garden stats; a quick 10s trial sprout mode is included for instant preview).
   - **Interactive watering**: Give your sprout a splash during focus to shave **3–5 seconds** off the remaining timer (capped at 10% per session, with a playful overwatering cooldown).
-  - **Gardener Level & Almanac**: Track total focus time, daily goals, streaks, and plant archive cards tagged by activity (`Coding`, `Study`, `Reading`, `Writing`, `Work`).
+  - **Gardener Level, Almanac & Focus Heatmap**: Track total focus time, daily goals, streaks, a 16-week GitHub-style focus garden heatmap, and activity tags (`Coding`, `Study`, `Reading`, `Writing`, `Work`).
+  - **Offline Focus Quotes**: Subtle, clickable bilingual encouragement strip right below the timer (toggleable in Settings).
 
 - **🪟 12 Animated Scenes & 4 Desk Companions**
   - Switch between **12 hand-crafted pixel scenes**: *Sunlit Greenhouse, Sakura Shrine, Sunset Classroom, Rainy City, Seaside Cottage, Snowy Cabin, Starry Terrace, Bamboo Tea Room, Night Train, Autumn Ginkgo, Deep-Sea Sub,* and *Sky Airship*.
+  - **Real-Time Day/Night Sky Sync**: Optional clock-driven atmosphere that shifts outdoor scenes through dawn, day, sunset, and starlit night.
+  - **Focus Cameo Easter Eggs**: Pixel shooting stars, glowing butterflies, and floating wish lanterns occasionally drift by during focus — click to catch them for `+15 EXP` and a cozy fortune.
   - Choose an **interactive pixel companion** to keep you company: *Orange Cat, Little Witch, Neko Maid,* or *Fox Spirit* — click to pet them for chiptune reactions and cozy dialogue.
 
 - **🎧 9-Channel Offline Ambient Mixer (Web Audio API)**

@@ -349,11 +349,16 @@
           musicbox: 0,
         },
         miniMode: false,
+        realTimeSky: true,
       };
 
       // Companion interaction state
       this.catHappyUntil = 0;
       this.companionBounceStart = -99;
+
+      // Focus Easter-egg cameo (meteor / glowing butterfly / sky lantern)
+      this.cameo = null;
+      this.cameoCooldown = 45;
 
       // Particle pools
       this.raindrops = [];
@@ -390,6 +395,32 @@
 
     updateState(partial) {
       Object.assign(this.state, partial);
+    }
+
+    // Check if canvas click (normalized 0..1) hits an active Easter-egg cameo
+    hitTestCameo(normX, normY) {
+      if (!this.cameo) return false;
+      const lx = normX * 160;
+      const ly = normY * 112;
+      const dx = lx - this.cameo.x;
+      const dy = ly - this.cameo.y;
+      return dx * dx + dy * dy <= 14 * 14;
+    }
+
+    catchCameo() {
+      if (!this.cameo) return null;
+      const caught = this.cameo;
+      this.cameo = null;
+      this.spawnBurstAt(caught.x, caught.y, 'sparkle', 16);
+      this.floatTexts.push({
+        x: Math.max(24, Math.min(136, caught.x)),
+        y: Math.max(18, caught.y - 4),
+        vy: -0.28,
+        life: 1.25,
+        text: '+15 EXP',
+        color: '#ffe066',
+      });
+      return caught.type;
     }
 
     // Check if canvas click (normalized 0..1) hits our pixel companion on the right sill
@@ -684,6 +715,81 @@
         this.butterfly.active = false;
       }
 
+      // Interactive focus cameo Easter eggs (meteor / glowing butterfly / sky lantern)
+      if (this.cameo) {
+        const c = this.cameo;
+        c.age += 1 / 60;
+        if (c.type === 'meteor') {
+          c.x += c.vx;
+          c.y += c.vy;
+        } else if (c.type === 'butterfly') {
+          c.x += c.vx;
+          c.y = c.baseY + Math.sin(this.time * 3.8 + c.phase) * 7;
+        } else {
+          // sky lantern floating gently upward
+          c.x = c.baseX + Math.sin(this.time * 1.4 + c.phase) * 6;
+          c.y += c.vy;
+        }
+        if (Math.random() < 0.22) {
+          this.sparkles.push({
+            x: c.x + (Math.random() - 0.5) * 4,
+            y: c.y + (Math.random() - 0.5) * 4,
+            vx: (Math.random() - 0.5) * 0.12,
+            vy: 0.08 + Math.random() * 0.1,
+            life: 0.55,
+            decay: 0.025,
+            type: 'sparkle',
+            color: c.type === 'lantern' ? '#ffd166' : c.type === 'butterfly' ? '#7ef9ff' : '#fff4a3',
+          });
+        }
+        if (c.x < -16 || c.x > W + 16 || c.y < -14 || c.y > H) {
+          this.cameo = null;
+        }
+      } else if (this.state.running && this.state.mode === 'focus' && !this.state.bloomedPlant) {
+        this.cameoCooldown -= 1 / 60;
+        if (this.cameoCooldown <= 0) {
+          const types = ['meteor', 'butterfly', 'lantern'];
+          const pick = types[Math.floor(Math.random() * types.length)];
+          if (pick === 'meteor') {
+            this.cameo = {
+              type: 'meteor',
+              x: -6,
+              y: 12 + Math.random() * 14,
+              vx: 0.34,
+              vy: 0.08,
+              age: 0,
+              phase: 0,
+            };
+          } else if (pick === 'butterfly') {
+            const fromLeft = Math.random() < 0.5;
+            const by = 32 + Math.random() * 20;
+            this.cameo = {
+              type: 'butterfly',
+              x: fromLeft ? -6 : W + 6,
+              y: by,
+              baseY: by,
+              vx: fromLeft ? 0.28 : -0.28,
+              vy: 0,
+              age: 0,
+              phase: Math.random() * 6,
+            };
+          } else {
+            const lx = 26 + Math.random() * 76;
+            this.cameo = {
+              type: 'lantern',
+              x: lx,
+              y: 86,
+              baseX: lx,
+              vx: 0,
+              vy: -0.15,
+              age: 0,
+              phase: Math.random() * 6,
+            };
+          }
+          this.cameoCooldown = 140 + Math.random() * 100;
+        }
+      }
+
       // Celebration / watering sparkles
       for (let i = this.sparkles.length - 1; i >= 0; i--) {
         const sp = this.sparkles[i];
@@ -741,6 +847,11 @@
         this.drawSkyCastleScene(ctx, W, H, s);
       } else {
         this.drawGreenhouseScene(ctx, W, H, s);
+      }
+
+      // 1b. Optional real-time day/night sky atmosphere for outdoor scenes
+      if (this.state.realTimeSky !== false) {
+        this._applyRealTimeAtmosphere(ctx, W, H, scene);
       }
 
       // Warm hearth overlay when fireplace white noise is on
@@ -911,6 +1022,10 @@
         ctx.globalAlpha = 1;
       }
 
+      if (this.cameo) {
+        this.drawCameo(ctx, this.cameo);
+      }
+
       if (this.floatTexts.length > 0) {
         ctx.font = 'bold 9px Consolas, monospace';
         ctx.textAlign = 'center';
@@ -930,6 +1045,90 @@
         const pulse = Math.sin(this.time * 12) > 0.2;
         ctx.fillStyle = pulse ? '#7ee787' : '#32593a';
         ctx.fillRect(W - 10, H - 8, 3, 2);
+      }
+    }
+
+    _applyRealTimeAtmosphere(ctx, W, H, scene) {
+      // Greenhouse handles its own full sky palettes; night/underwater scenes keep signature mood
+      const outdoorScenes = [
+        'sakura_shrine',
+        'anime_classroom',
+        'seaside',
+        'bamboo_tea',
+        'autumn_ginkgo',
+        'sky_castle',
+      ];
+      if (!outdoorScenes.includes(scene)) return;
+
+      const phase = this._getDayPhase();
+      const skyH = H - 22;
+      if (phase === 'morning') {
+        ctx.fillStyle = 'rgba(255, 242, 198, 0.13)';
+        ctx.fillRect(0, 0, W, skyH);
+      } else if (phase === 'sunset') {
+        if (scene !== 'anime_classroom') {
+          ctx.fillStyle = 'rgba(255, 130, 74, 0.17)';
+          ctx.fillRect(0, 0, W, skyH);
+          ctx.fillStyle = 'rgba(255, 184, 96, 0.16)';
+          ctx.fillRect(0, Math.floor(skyH * 0.55), W, Math.ceil(skyH * 0.45));
+        }
+      } else if (phase === 'night') {
+        ctx.fillStyle = 'rgba(12, 18, 46, 0.44)';
+        ctx.fillRect(0, 0, W, skyH);
+        this.stars.forEach((st) => {
+          const tw = Math.sin(this.time * 2.4 + st.phase);
+          if (tw > -0.15) {
+            ctx.fillStyle = st.bright && tw > 0.45 ? '#fff8d6' : 'rgba(220, 236, 255, 0.65)';
+            ctx.fillRect(st.x, st.y, 1, 1);
+          }
+        });
+      }
+    }
+
+    drawCameo(ctx, c) {
+      const cx = Math.round(c.x);
+      const cy = Math.round(c.y);
+      const pulse = 0.55 + 0.45 * Math.sin(this.time * 8);
+
+      if (c.type === 'meteor') {
+        // Shimmering stardust tail behind shooting star
+        ctx.fillStyle = 'rgba(139, 233, 253, 0.35)';
+        ctx.fillRect(cx - 9, cy - 2, 4, 1);
+        ctx.fillStyle = 'rgba(174, 244, 255, 0.65)';
+        ctx.fillRect(cx - 5, cy - 1, 4, 2);
+        // Star halo & bright core
+        ctx.fillStyle = `rgba(255, 244, 163, ${(0.35 + pulse * 0.35).toFixed(2)})`;
+        ctx.fillRect(cx - 2, cy - 2, 6, 6);
+        ctx.fillStyle = '#fff9d6';
+        ctx.fillRect(cx, cy - 1, 2, 4);
+        ctx.fillRect(cx - 1, cy, 4, 2);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(cx, cy, 2, 2);
+      } else if (c.type === 'butterfly') {
+        const flap = Math.floor(this.time * 10) % 2 === 0;
+        ctx.fillStyle = `rgba(126, 249, 255, ${(0.22 + pulse * 0.22).toFixed(2)})`;
+        ctx.fillRect(cx - 4, cy - 3, 9, 7);
+        ctx.fillStyle = '#7ef9ff';
+        ctx.fillRect(cx - 3, cy - (flap ? 2 : 1), 3, flap ? 3 : 2);
+        ctx.fillRect(cx + 1, cy - (flap ? 2 : 1), 3, flap ? 3 : 2);
+        ctx.fillStyle = '#ffe066';
+        ctx.fillRect(cx - 2, cy, 1, 1);
+        ctx.fillRect(cx + 2, cy, 1, 1);
+        ctx.fillStyle = '#2d3a4b';
+        ctx.fillRect(cx, cy - 1, 1, 3);
+      } else {
+        // Warm glowing sky lantern
+        ctx.fillStyle = `rgba(255, 198, 92, ${(0.22 + pulse * 0.2).toFixed(2)})`;
+        ctx.fillRect(cx - 4, cy - 4, 10, 11);
+        ctx.fillStyle = '#7a3b1e';
+        ctx.fillRect(cx - 2, cy - 3, 6, 1);
+        ctx.fillRect(cx - 2, cy + 3, 6, 1);
+        ctx.fillStyle = '#ff9e4a';
+        ctx.fillRect(cx - 2, cy - 2, 6, 5);
+        ctx.fillStyle = '#ffd166';
+        ctx.fillRect(cx - 1, cy - 1, 4, 4);
+        ctx.fillStyle = '#fff9d6';
+        ctx.fillRect(cx, cy + 1, 2, 2);
       }
     }
 
@@ -1303,7 +1502,7 @@
 
     // --- SCENE 1: Classic Greenhouse (auto real-time day/sunset/night + weather) ---
     drawGreenhouseScene(ctx, W, H, s) {
-      const phase = this._getDayPhase();
+      const phase = this.state.realTimeSky === false ? 'day' : this._getDayPhase();
       const isNight = s.crickets > 0.05 || (phase === 'night' && s.rain <= 0.05);
       const isRainy = s.rain > 0.05;
       const isSunset = !isNight && !isRainy && (phase === 'sunset' || s.fireplace > 0.15);

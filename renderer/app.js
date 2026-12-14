@@ -197,6 +197,8 @@
       decorFold: {},
       dailyGoalMin: 60,
       autoBreak: false,
+      showQuotes: true,
+      realTimeSky: true,
       exp: 0,
       cycleConfig: {
         focusMin: 25,
@@ -343,6 +345,27 @@
   }
 
   // --- Bilingual Live Localization ---
+  let currentQuoteIdx = Math.floor(Math.random() * 18);
+
+  function renderFocusQuote(rotate = false) {
+    const bar = $('focus-quote-bar');
+    const txt = $('focus-quote-text');
+    if (!bar || !txt) return;
+    const enabled = saveData.showQuotes !== false;
+    bar.classList.toggle('hidden', !enabled);
+    if (!enabled) return;
+    const list = I18n.getQuotes();
+    if (!list || !list.length) return;
+    if (rotate) {
+      let next = Math.floor(Math.random() * list.length);
+      if (list.length > 1 && next === currentQuoteIdx % list.length) {
+        next = (next + 1) % list.length;
+      }
+      currentQuoteIdx = next;
+    }
+    txt.textContent = list[currentQuoteIdx % list.length];
+  }
+
   function applyLanguage(lang, notifyHost = true) {
     const nextLang = lang === 'en' ? 'en' : 'zh';
     I18n.setLang(nextLang);
@@ -386,6 +409,7 @@
     });
 
     // Refresh all dynamic UI components
+    renderFocusQuote(false);
     updateWaterButtonUI();
     applyWindowUIState();
     updateTimerUI();
@@ -519,6 +543,7 @@
       soundEngine.playSeed();
       if (timer.mode === 'focus') {
         speakCompanion('start');
+        renderFocusQuote(true);
       }
     }
 
@@ -884,6 +909,7 @@
       sounds: { ...soundEngine.levels },
       miniMode: windowState.windowMode === 'mini',
       pillMode: windowState.windowMode === 'pill',
+      realTimeSky: saveData.realTimeSky !== false,
     });
     updateWeatherChips();
     updateSceneQuickButton();
@@ -1387,6 +1413,67 @@
       barsEl.appendChild(col);
     });
 
+    // 16-week GitHub-style Pixel Garden Focus Heatmap (112 days ending at today's week)
+    const hmEl = $('heatmap-grid');
+    if (hmEl) {
+      hmEl.innerHTML = '';
+      const today = new Date();
+      const todayMidnight = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+      const todayStr = todayKey(todayMidnight);
+      // Align start to Sunday 15 weeks prior so last column ends on today's week
+      const startDate = new Date(todayMidnight);
+      startDate.setDate(startDate.getDate() - todayMidnight.getDay() - 15 * 7);
+
+      let activeDays = 0;
+      const tipEl = $('floating-tip');
+      for (let i = 0; i < 16 * 7; i++) {
+        const cur = new Date(startDate);
+        cur.setDate(startDate.getDate() + i);
+        const k = todayKey(cur);
+        const mins = (saveData.dailyMinutes && saveData.dailyMinutes[k]) || 0;
+        const isFuture = cur.getTime() > todayMidnight.getTime();
+        if (!isFuture && mins > 0) activeDays++;
+
+        let lv = 0;
+        if (mins >= 120) lv = 4;
+        else if (mins >= 60) lv = 3;
+        else if (mins >= 25) lv = 2;
+        else if (mins > 0) lv = 1;
+
+        const cell = document.createElement('div');
+        cell.className = `hm-cell lv-${isFuture ? 0 : lv}${k === todayStr ? ' is-today' : ''}`;
+        if (isFuture) {
+          cell.style.opacity = '0.28';
+        } else {
+          const tipText =
+            mins > 0 ? t('heatmapCellTip', { date: k, m: mins }) : t('heatmapCellEmpty', { date: k });
+          cell.addEventListener('mouseenter', () => {
+            if (!tipEl) return;
+            tipEl.textContent = tipText;
+            tipEl.classList.add('show');
+            const rect = cell.getBoundingClientRect();
+            const tipRect = tipEl.getBoundingClientRect();
+            let top = rect.top - tipRect.height - 6;
+            if (top < 46) top = rect.bottom + 6;
+            let left = rect.left + rect.width / 2 - tipRect.width / 2;
+            if (left + tipRect.width > window.innerWidth - 10) {
+              left = window.innerWidth - tipRect.width - 10;
+            }
+            if (left < 10) left = 10;
+            tipEl.style.left = `${Math.round(left)}px`;
+            tipEl.style.top = `${Math.round(top)}px`;
+          });
+          cell.addEventListener('mouseleave', () => {
+            if (tipEl) tipEl.classList.remove('show');
+          });
+        }
+        hmEl.appendChild(cell);
+      }
+      if ($('heatmap-active-days')) {
+        $('heatmap-active-days').textContent = t('heatmapActiveDays', { n: activeDays });
+      }
+    }
+
     // Almanac 20 species
     const almanacEl = $('almanac-grid');
     almanacEl.innerHTML = '';
@@ -1815,11 +1902,58 @@
       });
     });
 
-    // Interact with companion on canvas
-    $('stage-canvas').addEventListener('click', (e) => {
+    // Click Focus Quote bar to rotate to another uplifting quote
+    if ($('focus-quote-bar')) {
+      $('focus-quote-bar').addEventListener('click', () => renderFocusQuote(true));
+    }
+
+    // Interact with Easter-egg cameos & companion on canvas
+    const stageCanvasEl = $('stage-canvas');
+    stageCanvasEl.addEventListener('mousemove', (e) => {
+      if (!stageRenderer) return;
       const rect = e.currentTarget.getBoundingClientRect();
       const nx = (e.clientX - rect.left) / rect.width;
       const ny = (e.clientY - rect.top) / rect.height;
+      const interactive = stageRenderer.hitTestCameo(nx, ny) || stageRenderer.hitTestCat(nx, ny);
+      stageCanvasEl.style.cursor = interactive ? 'pointer' : 'default';
+    });
+
+    stageCanvasEl.addEventListener('click', (e) => {
+      const rect = e.currentTarget.getBoundingClientRect();
+      const nx = (e.clientX - rect.left) / rect.width;
+      const ny = (e.clientY - rect.top) / rect.height;
+      if (stageRenderer && stageRenderer.hitTestCameo(nx, ny)) {
+        const cameoType = stageRenderer.catchCameo();
+        if (cameoType) {
+          const prevLvl = window.PixelPlants.getLevelInfo(computeEffectiveExp()).current.level;
+          saveData.exp = computeEffectiveExp() + 15;
+          const nextLvlInfo = window.PixelPlants.getLevelInfo(saveData.exp);
+          persist();
+          renderStatsAndAlmanac();
+          if (cameoType === 'lantern') soundEngine.playShrineBell();
+          else soundEngine.playMagic();
+          const wishes = t('cameoWishes');
+          const wish = Array.isArray(wishes) ? wishes[Math.floor(Math.random() * wishes.length)] : '';
+          const msgKey =
+            cameoType === 'lantern'
+              ? 'cameoLantern'
+              : cameoType === 'butterfly'
+              ? 'cameoButterfly'
+              : 'cameoMeteor';
+          if (nextLvlInfo.current.level > prevLvl) {
+            showToast(
+              t('toastLevelUp', {
+                lv: nextLvlInfo.current.level,
+                icon: nextLvlInfo.current.icon,
+                title: I18n.levelTitle(nextLvlInfo.current.level, nextLvlInfo.current.title),
+              })
+            );
+          } else {
+            showToast(t(msgKey, { wish }));
+          }
+          return;
+        }
+      }
       if (stageRenderer && stageRenderer.hitTestCat(nx, ny)) {
         const comp = getActiveCompanion();
         stageRenderer.petCat();
@@ -2165,6 +2299,8 @@
       $('btn-reset-garden').textContent = t('btnReset');
       $('setting-daily-goal').value = String(saveData.dailyGoalMin || 60);
       $('toggle-auto-break').checked = Boolean(saveData.autoBreak);
+      $('toggle-show-quotes').checked = saveData.showQuotes !== false;
+      $('toggle-realtime-sky').checked = saveData.realTimeSky !== false;
       const st = await hostAPI.getAutoStart();
       syncAutoStartUI(st);
       $('settings-modal').classList.add('open');
@@ -2194,6 +2330,20 @@
       saveData.autoBreak = Boolean($('toggle-auto-break').checked);
       persist();
       showToast(saveData.autoBreak ? t('toastAutoBreakOn') : t('toastAutoBreakOff'));
+    });
+
+    $('toggle-show-quotes').addEventListener('change', () => {
+      saveData.showQuotes = Boolean($('toggle-show-quotes').checked);
+      renderFocusQuote(false);
+      persist();
+      showToast(saveData.showQuotes ? t('toastQuotesOn') : t('toastQuotesOff'));
+    });
+
+    $('toggle-realtime-sky').addEventListener('change', () => {
+      saveData.realTimeSky = Boolean($('toggle-realtime-sky').checked);
+      syncStage();
+      persist();
+      showToast(saveData.realTimeSky ? t('toastRealTimeSkyOn') : t('toastRealTimeSkyOff'));
     });
 
     $('settings-btn-close').addEventListener('click', () => $('settings-modal').classList.remove('open'));

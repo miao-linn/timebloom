@@ -75,6 +75,10 @@
           <div class="progress-track">
             <div class="progress-fill" id="progress-fill"></div>
           </div>
+          <div class="focus-quote-bar" id="focus-quote-bar" data-i18n-title="tipQuoteClick" title="点击换一句专注激励语">
+            <span class="quote-mark">✦</span>
+            <span class="quote-text" id="focus-quote-text"></span>
+          </div>
         </div>
 
         <!-- Harvest Celebration Banner -->
@@ -336,6 +340,23 @@
             <div class="chart-bars" id="chart-bars"></div>
           </div>
 
+          <div class="heatmap-box">
+            <div class="section-label">
+              <span data-i18n="secHeatmap">🌱 专注花田热力图（近 16 周）</span>
+              <span id="heatmap-active-days" style="color:var(--green); font-family:var(--font-mono);">0 天</span>
+            </div>
+            <div class="heatmap-grid" id="heatmap-grid"></div>
+            <div class="heatmap-legend">
+              <span data-i18n="heatmapLess">少</span>
+              <span class="hm-cell lv-0"></span>
+              <span class="hm-cell lv-1"></span>
+              <span class="hm-cell lv-2"></span>
+              <span class="hm-cell lv-3"></span>
+              <span class="hm-cell lv-4"></span>
+              <span data-i18n="heatmapMore">多</span>
+            </div>
+          </div>
+
           <div>
             <div class="section-label">
               <span class="label-with-tip">
@@ -488,6 +509,28 @@
           </div>
           <label class="pixel-switch">
             <input type="checkbox" id="toggle-auto-break" />
+            <span class="switch-track"></span>
+          </label>
+        </div>
+
+        <div class="setting-row">
+          <div class="setting-info">
+            <div class="setting-title" data-i18n="setQuotesTitle">💬 显示专注激励名言</div>
+            <div class="setting-desc" data-i18n="setQuotesDesc">在计时卡片下方展示精选励志短句，点击可切换</div>
+          </div>
+          <label class="pixel-switch">
+            <input type="checkbox" id="toggle-show-quotes" />
+            <span class="switch-track"></span>
+          </label>
+        </div>
+
+        <div class="setting-row">
+          <div class="setting-info">
+            <div class="setting-title" data-i18n="setRealTimeSkyTitle">🌤️ 窗外天色跟随现实时间</div>
+            <div class="setting-desc" data-i18n="setRealTimeSkyDesc">户外场景随电脑真实时间在清晨 / 午后 / 黄昏 / 夜晚间流转</div>
+          </div>
+          <label class="pixel-switch">
+            <input type="checkbox" id="toggle-realtime-sky" />
             <span class="switch-track"></span>
           </label>
         </div>
