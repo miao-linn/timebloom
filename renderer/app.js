@@ -198,7 +198,6 @@
       dailyGoalMin: 60,
       autoBreak: false,
       showQuotes: true,
-      realTimeSky: true,
       exp: 0,
       cycleConfig: {
         focusMin: 25,
@@ -909,7 +908,6 @@
       sounds: { ...soundEngine.levels },
       miniMode: windowState.windowMode === 'mini',
       pillMode: windowState.windowMode === 'pill',
-      realTimeSky: saveData.realTimeSky !== false,
     });
     updateWeatherChips();
     updateSceneQuickButton();
@@ -2300,7 +2298,6 @@
       $('setting-daily-goal').value = String(saveData.dailyGoalMin || 60);
       $('toggle-auto-break').checked = Boolean(saveData.autoBreak);
       $('toggle-show-quotes').checked = saveData.showQuotes !== false;
-      $('toggle-realtime-sky').checked = saveData.realTimeSky !== false;
       const st = await hostAPI.getAutoStart();
       syncAutoStartUI(st);
       $('settings-modal').classList.add('open');
@@ -2337,13 +2334,6 @@
       renderFocusQuote(false);
       persist();
       showToast(saveData.showQuotes ? t('toastQuotesOn') : t('toastQuotesOff'));
-    });
-
-    $('toggle-realtime-sky').addEventListener('change', () => {
-      saveData.realTimeSky = Boolean($('toggle-realtime-sky').checked);
-      syncStage();
-      persist();
-      showToast(saveData.realTimeSky ? t('toastRealTimeSkyOn') : t('toastRealTimeSkyOff'));
     });
 
     $('settings-btn-close').addEventListener('click', () => $('settings-modal').classList.remove('open'));

@@ -349,7 +349,6 @@
           musicbox: 0,
         },
         miniMode: false,
-        realTimeSky: true,
       };
 
       // Companion interaction state
@@ -849,11 +848,6 @@
         this.drawGreenhouseScene(ctx, W, H, s);
       }
 
-      // 1b. Optional real-time day/night sky atmosphere for outdoor scenes
-      if (this.state.realTimeSky !== false) {
-        this._applyRealTimeAtmosphere(ctx, W, H, scene);
-      }
-
       // Warm hearth overlay when fireplace white noise is on
       if (s.fireplace > 0.05) {
         const flicker = 0.07 + Math.sin(this.time * 9) * 0.025 + s.fireplace * 0.13;
@@ -1045,43 +1039,6 @@
         const pulse = Math.sin(this.time * 12) > 0.2;
         ctx.fillStyle = pulse ? '#7ee787' : '#32593a';
         ctx.fillRect(W - 10, H - 8, 3, 2);
-      }
-    }
-
-    _applyRealTimeAtmosphere(ctx, W, H, scene) {
-      // Greenhouse handles its own full sky palettes; night/underwater scenes keep signature mood
-      const outdoorScenes = [
-        'sakura_shrine',
-        'anime_classroom',
-        'seaside',
-        'bamboo_tea',
-        'autumn_ginkgo',
-        'sky_castle',
-      ];
-      if (!outdoorScenes.includes(scene)) return;
-
-      const phase = this._getDayPhase();
-      const skyH = H - 22;
-      if (phase === 'morning') {
-        ctx.fillStyle = 'rgba(255, 242, 198, 0.13)';
-        ctx.fillRect(0, 0, W, skyH);
-      } else if (phase === 'sunset') {
-        if (scene !== 'anime_classroom') {
-          ctx.fillStyle = 'rgba(255, 130, 74, 0.17)';
-          ctx.fillRect(0, 0, W, skyH);
-          ctx.fillStyle = 'rgba(255, 184, 96, 0.16)';
-          ctx.fillRect(0, Math.floor(skyH * 0.55), W, Math.ceil(skyH * 0.45));
-        }
-      } else if (phase === 'night') {
-        ctx.fillStyle = 'rgba(12, 18, 46, 0.44)';
-        ctx.fillRect(0, 0, W, skyH);
-        this.stars.forEach((st) => {
-          const tw = Math.sin(this.time * 2.4 + st.phase);
-          if (tw > -0.15) {
-            ctx.fillStyle = st.bright && tw > 0.45 ? '#fff8d6' : 'rgba(220, 236, 255, 0.65)';
-            ctx.fillRect(st.x, st.y, 1, 1);
-          }
-        });
       }
     }
 
@@ -1502,7 +1459,7 @@
 
     // --- SCENE 1: Classic Greenhouse (auto real-time day/sunset/night + weather) ---
     drawGreenhouseScene(ctx, W, H, s) {
-      const phase = this.state.realTimeSky === false ? 'day' : this._getDayPhase();
+      const phase = this._getDayPhase();
       const isNight = s.crickets > 0.05 || (phase === 'night' && s.rain <= 0.05);
       const isRainy = s.rain > 0.05;
       const isSunset = !isNight && !isRainy && (phase === 'sunset' || s.fireplace > 0.15);

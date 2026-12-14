@@ -31,7 +31,6 @@ Turn every focused session into a blooming pixel plant — accompanied by 12 ani
 
 - **🪟 12 Animated Scenes & 4 Desk Companions**
   - Switch between **12 hand-crafted pixel scenes**: *Sunlit Greenhouse, Sakura Shrine, Sunset Classroom, Rainy City, Seaside Cottage, Snowy Cabin, Starry Terrace, Bamboo Tea Room, Night Train, Autumn Ginkgo, Deep-Sea Sub,* and *Sky Airship*.
-  - **Real-Time Day/Night Sky Sync**: Optional clock-driven atmosphere that shifts outdoor scenes through dawn, day, sunset, and starlit night.
   - **Focus Cameo Easter Eggs**: Pixel shooting stars, glowing butterflies, and floating wish lanterns occasionally drift by during focus — click to catch them for `+15 EXP` and a cozy fortune.
   - Choose an **interactive pixel companion** to keep you company: *Orange Cat, Little Witch, Neko Maid,* or *Fox Spirit* — click to pet them for chiptune reactions and cozy dialogue.
 

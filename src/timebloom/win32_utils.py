@@ -93,6 +93,38 @@ def start_win32_edge_resize(hwnd: int, edge: str) -> bool:
         return False
 
 
+def enable_win32_taskbar_toggle(hwnd: int) -> None:
+    """Add WS_MINIMIZEBOX | WS_SYSMENU so clicking the Windows taskbar icon minimizes/restores."""
+    if sys.platform != "win32":
+        return
+    try:
+        user32 = ctypes.windll.user32
+        GWL_STYLE = -16
+        WS_MINIMIZEBOX = 0x00020000
+        WS_SYSMENU = 0x00080000
+        SWP_NOMOVE = 0x0002
+        SWP_NOSIZE = 0x0001
+        SWP_NOZORDER = 0x0004
+        SWP_FRAMECHANGED = 0x0020
+        SWP_NOACTIVATE = 0x0010
+
+        style = user32.GetWindowLongW(hwnd, GWL_STYLE)
+        new_style = style | WS_MINIMIZEBOX | WS_SYSMENU
+        if new_style != style:
+            user32.SetWindowLongW(hwnd, GWL_STYLE, new_style)
+            user32.SetWindowPos(
+                hwnd,
+                0,
+                0,
+                0,
+                0,
+                0,
+                SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_FRAMECHANGED | SWP_NOACTIVATE,
+            )
+    except Exception:
+        pass
+
+
 def apply_win32_taskbar_icon(hwnd: int, ico_path: Path) -> None:
     """Assign small and large Win32 HICONs so Windows taskbar shows our logo."""
     if sys.platform != "win32" or not ico_path.exists():
