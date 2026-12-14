@@ -31,7 +31,12 @@ from .config import (
     RENDERER_DIR,
 )
 from .icons import create_pixel_sprout_icon, ensure_icon_assets
-from .win32_utils import apply_win32_taskbar_icon, enable_win32_taskbar_toggle, set_win32_topmost
+from .win32_utils import (
+    apply_win32_taskbar_icon,
+    bring_win32_window_to_front,
+    enable_win32_taskbar_toggle,
+    set_win32_topmost,
+)
 
 
 class QuietWebPage(QWebEnginePage):
@@ -173,6 +178,7 @@ class GardenWindow(QtWidgets.QMainWindow):
         self.show()
         self.raise_()
         self.activateWindow()
+        bring_win32_window_to_front(int(self.winId()))
 
     def apply_pin(self, flag: bool) -> None:
         self.always_on_top = bool(flag)
@@ -288,5 +294,11 @@ class GardenWindow(QtWidgets.QMainWindow):
 
     def force_quit(self) -> None:
         self._force_quitting = True
+        server = getattr(self, "_instance_server", None)
+        if server is not None:
+            try:
+                server.close()
+            except Exception:
+                pass
         self.tray.hide()
         QtWidgets.QApplication.quit()

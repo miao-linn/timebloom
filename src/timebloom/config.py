@@ -10,6 +10,8 @@ APP_DISPLAY_NAME = "Timebloom"
 APP_WINDOW_TITLE = "拾光花开 · Timebloom"
 APP_WINDOW_TITLE_EN = "Timebloom · Pixel Focus Garden"
 APP_USER_MODEL_ID = "Timebloom.FocusGarden.Desktop.1"
+SINGLE_INSTANCE_KEY = "Timebloom_SingleInstance_IPC_v1"
+SINGLE_INSTANCE_MUTEX = "Local\\Timebloom_SingleInstance_Mutex_v1"
 
 # Window geometry bounds
 NORMAL_WIDTH = 960

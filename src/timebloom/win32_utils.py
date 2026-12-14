@@ -32,6 +32,41 @@ def set_app_user_model_id() -> None:
         pass
 
 
+def acquire_single_instance_mutex(mutex_name: str):
+    """Acquire a Windows named mutex to prevent rapid double-launch races.
+
+    Returns `(acquired: bool, handle: int)`. Keep `handle` alive for process lifetime.
+    """
+    if sys.platform != "win32":
+        return True, 0
+    try:
+        kernel32 = ctypes.windll.kernel32
+        ERROR_ALREADY_EXISTS = 183
+        handle = kernel32.CreateMutexW(None, False, mutex_name)
+        if not handle:
+            return True, 0
+        if kernel32.GetLastError() == ERROR_ALREADY_EXISTS:
+            kernel32.CloseHandle(handle)
+            return False, 0
+        return True, handle
+    except Exception:
+        return True, 0
+
+
+def bring_win32_window_to_front(hwnd: int) -> None:
+    """Best-effort Win32 foreground activation when woken from another instance."""
+    if sys.platform != "win32":
+        return
+    try:
+        user32 = ctypes.windll.user32
+        SW_RESTORE = 9
+        if user32.IsIconic(hwnd):
+            user32.ShowWindow(hwnd, SW_RESTORE)
+        user32.SetForegroundWindow(hwnd)
+    except Exception:
+        pass
+
+
 def release_mouse_capture() -> None:
     if sys.platform == "win32":
         try:
