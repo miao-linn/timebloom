@@ -238,17 +238,38 @@
       harvestNewTag: ' ✨新图鉴！',
       harvestGoalTag: ' 🏆达成今日目标！',
       harvestBreakHint: ' · 点击继续进入 5 分钟短休',
-      notifyTrialTitle: '🌱 试种体验完成！',
-      notifyTrialBody: '小豆苗顺利开花啦～单次专注满 10 分钟即可解锁 20 种像素图鉴植物！',
-      notifyHarvestTitle: '🌸 收获【{rarity}】{name}！',
-      notifyHarvestGoalBody: '🎉 恭喜达成今日 {goal} 分钟专注目标！{quote}',
-      notifyHarvestBody: '{quote}（已收入你的窗台花架）',
-      notifyBreakTitle: '☕ 休息结束啦',
-      notifyBreakBody: '活动一下肩颈，准备种下一株像素小植物吧！',
-      notifyCycleNextTitle: '☕ 休息结束',
-      notifyCycleNextBody: '即将开始 {r} 专注种花！',
-      notifyCycleDoneTitle: '🏆 专注循环全部完成！',
-      notifyCycleDoneBody: '太厉害了！共完成了 {n} 轮专注与休息循环！',
+      notifyTrialPool: [
+        { title: '🌱 小芽开好花啦，歇口气吧～', body: '花开了，该休息一下咯！下次专注满 10 分钟还能解锁 20 种图鉴植物哦～' },
+        { title: '✨ 花开啦！起来伸个懒腰吧', body: '试种小豆苗顺利绽放啦～喝口温水放松下眼睛，准备好随时开启正式种花！' },
+        { title: '🌼 叮咚，你的小花开啦～', body: '花都开好了，你也该休息几分钟啦！专注满 10 分钟即可正式收藏进花架哦。' },
+        { title: '🍃 小豆苗舒展叶子啦～', body: '辛苦热身！活动一下肩颈，接下来试试种一株真正的图鉴植物吧～' },
+      ],
+      notifyHarvestPool: [
+        { title: '🌸 花开了，该休息一下啦！', body: '收获了【{rarity}】{name}～喝口温水、眺望一下远方再继续吧！' },
+        { title: '🌷 {name}盛开啦，歇口气吧～', body: '【{rarity}】{name} 已摆上你的小花架！离开屏幕闭眼放松几分钟，眼睛会谢谢你哦。' },
+        { title: '✨ 叮！这朵{name}为你绽放啦', body: '本轮专注开出了【{rarity}】{name}，该休息啦！起来走两步、活动下肩颈吧～' },
+        { title: '🌿 花开正好，你也该充个电咯', body: '【{rarity}】{name} 悄然盛放～放下手头的事，给自己几分钟温柔的发呆时间吧。' },
+        { title: '💐 恭喜收获【{rarity}】{name}！', body: '花都开好啦，辛苦这么久快去伸个大大的懒腰、倒杯水喝吧～' },
+        { title: '🌺 拾光成花，休息时间到～', body: '【{rarity}】{name} 已收录进花园！稍微松口气，下一轮会更有灵感哦。' },
+      ],
+      notifyGoalPrefix: '🎉 今日 {goal} 分钟专注目标已达成！',
+      notifyBreakPool: [
+        { title: '☕ 休息结束，精神满格啦～', body: '深呼吸一下，准备种下今天的新一株小植物吧！' },
+        { title: '🌤️ 充电完成，继续拾光吧！', body: '肩颈放松好啦？慢慢进入状态，下一朵花已经在路上了～' },
+        { title: '🌱 小花园在等你种新种子啦', body: '清风正好，把思绪收回来，开启下一段温柔的专注时光吧！' },
+        { title: '✨ 元气恢复完毕～', body: '歇够了就点一下「开始种花」，静待下一株像素植物发芽吧！' },
+        { title: '🍵 茶喝完啦，回来继续吧～', body: '保持自己的节奏就好，这一轮也会开出很美的花哦。' },
+      ],
+      notifyCycleNextPool: [
+        { title: '☕ 休息好了，准备下一轮吧～', body: '即将开启 {r} 专注种花，深呼吸进入状态！' },
+        { title: '🌱 充电完毕，继续出发！', body: '轮到 {r} 专注啦，下一颗小种子正等着发芽呢～' },
+        { title: '✨ 歇够啦，迎接下一朵花！', body: '{r} 专注即将开始，保持节奏慢慢来～' },
+      ],
+      notifyCycleDonePool: [
+        { title: '🏆 {n} 轮花田全部开满啦！', body: '太棒了！全部 {n} 轮专注循环圆满完成，好好犒劳一下自己、彻底放松吧～' },
+        { title: '🎉 恭喜通关全部 {n} 轮循环！', body: '今天的你超厉害！花都开好了，安心合上工作去享受休息时光吧～' },
+        { title: '🌟 满园花开，大功告成！', body: '顺利完成 {n} 轮专注与休息循环，站起来好好休息一下吧！' },
+      ],
       pillSceneTip: '当前场景：{name}（点击快速切换下一个场景）',
       pillAvatarTip: '点我互动～',
       pillPlayTip: '开始 / 暂停',
@@ -492,17 +513,38 @@
       harvestNewTag: ' ✨NEW!',
       harvestGoalTag: ' 🏆Goal Met!',
       harvestBreakHint: ' · Click Next for 5m break',
-      notifyTrialTitle: '🌱 Demo Complete!',
-      notifyTrialBody: 'Your demo sprout bloomed! Focus 10+ min to unlock 20 Almanac species.',
-      notifyHarvestTitle: '🌸 Harvested [{rarity}] {name}!',
-      notifyHarvestGoalBody: '🎉 Daily {goal}m focus goal reached! {quote}',
-      notifyHarvestBody: '{quote} (Added to your garden)',
-      notifyBreakTitle: '☕ Break Over',
-      notifyBreakBody: 'Stretch your shoulders and plant your next pixel seed!',
-      notifyCycleNextTitle: '☕ Break Complete',
-      notifyCycleNextBody: 'Ready for {r} focus session!',
-      notifyCycleDoneTitle: '🏆 Focus Cycle Complete!',
-      notifyCycleDoneBody: 'Awesome work completing all {n} focus & break rounds!',
+      notifyTrialPool: [
+        { title: '🌱 Your sprout bloomed—take a breather!', body: 'Flower’s out! Stretch your shoulders—focus 10+ min next time to unlock 20 Almanac species.' },
+        { title: '✨ It bloomed! Time to relax a bit', body: 'Your warm-up sprout is in full bloom. Sip some water before planting a formal seed!' },
+        { title: '🌼 Ding! A fresh little bloom for you', body: 'Take a quick pause—sessions of 10+ minutes unlock collectible plants in your garden.' },
+        { title: '🍃 Demo sprout fully grown!', body: 'Nice warm-up! Rest your eyes for a moment, then grow a rare species.' },
+      ],
+      notifyHarvestPool: [
+        { title: '🌸 It bloomed—time for a break!', body: 'Harvested [{rarity}] {name}! Step back, sip some water, and let your eyes rest.' },
+        { title: '🌷 {name} is in full bloom!', body: '[{rarity}] {name} joined your garden! Take a cozy breather—you earned it.' },
+        { title: '✨ A fresh {name} bloomed for you', body: 'Your focus grew [{rarity}] {name}. Time to stand up, stretch, and recharge!' },
+        { title: '🌿 Flowers are out—rest time!', body: '[{rarity}] {name} blossomed gently. Pause for a few quiet minutes before the next round.' },
+        { title: '💐 Harvested [{rarity}] {name}!', body: 'Great focus session! Give your mind a soft break and come back refreshed.' },
+        { title: '🌺 Time bloomed into {name}!', body: '[{rarity}] {name} is now on your shelf—step away from the screen for a bit!' },
+      ],
+      notifyGoalPrefix: '🎉 Daily {goal}m focus goal reached! ',
+      notifyBreakPool: [
+        { title: '☕ Break’s over—recharged & ready!', body: 'Take a deep breath and plant your next pixel seed!' },
+        { title: '🌤️ Ready for the next bloom?', body: 'Shoulders relaxed? Ease back into flow—another flower is waiting.' },
+        { title: '🌱 Your garden is ready for a new seed', body: 'Refreshed and steady—click Plant Seed whenever you’re ready!' },
+        { title: '✨ Energy restored!', body: 'Settle in gently and turn the next session into a new bloom.' },
+        { title: '🍵 Tea break finished!', body: 'Go at your own pace—let’s grow something lovely next.' },
+      ],
+      notifyCycleNextPool: [
+        { title: '☕ Break complete—next round!', body: 'Getting ready for {r} focus session. Deep breath!' },
+        { title: '🌱 Recharged for the next seed!', body: 'Time for {r} focus—let’s keep the gentle rhythm going.' },
+        { title: '✨ Ready for the next bloom!', body: '{r} focus is up next—you’ve got this!' },
+      ],
+      notifyCycleDonePool: [
+        { title: '🏆 All {n} rounds in full bloom!', body: 'Amazing work completing all {n} focus cycles—treat yourself to a proper rest!' },
+        { title: '🎉 Finished all {n} focus cycles!', body: 'Your garden is thriving! Step away and enjoy a well-earned break.' },
+        { title: '🌟 Garden complete—great job!', body: 'You made it through all {n} rounds. Time to unwind completely!' },
+      ],
       pillSceneTip: 'Scene: {name} (click to cycle)',
       pillAvatarTip: 'Click to say hi!',
       pillPlayTip: 'Start / Pause',
@@ -802,6 +844,29 @@
     ],
   };
 
+  function interpolate(text, vars) {
+    let out = text;
+    if (vars && typeof out === 'string') {
+      Object.keys(vars).forEach((k) => {
+        out = out.replace(new RegExp(`\\{${k}\\}`, 'g'), String(vars[k]));
+      });
+    }
+    return out;
+  }
+
+  function pickNotify(poolKey, vars = null) {
+    const dict = STRINGS[currentLang] || STRINGS.zh;
+    const pool = dict[poolKey] || STRINGS.zh[poolKey] || [];
+    if (!Array.isArray(pool) || !pool.length) {
+      return { title: t('brandName'), body: '' };
+    }
+    const item = pool[Math.floor(Math.random() * pool.length)];
+    return {
+      title: interpolate(item.title, vars),
+      body: interpolate(item.body, vars),
+    };
+  }
+
   function getQuotes() {
     return FOCUS_QUOTES[currentLang] || FOCUS_QUOTES.zh;
   }
@@ -814,6 +879,7 @@
     setLang,
     getLang,
     t,
+    pickNotify,
     getQuotes,
     sceneName,
     themeName,

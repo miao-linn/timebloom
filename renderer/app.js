@@ -590,7 +590,8 @@
         $('harvest-text').innerHTML = t('harvestTrialHtml', { name: escapeHtml(I18n.plantName(trialPlant)) });
         $('harvest-banner').classList.add('show');
 
-        hostAPI.notify(t('notifyTrialTitle'), t('notifyTrialBody'));
+        const nTrial = I18n.pickNotify('notifyTrialPool');
+        hostAPI.notify(nTrial.title, nTrial.body);
       } else {
         const species = timer.targetPlant;
         timer.bloomedPlant = species;
@@ -657,12 +658,11 @@
         });
         $('harvest-banner').classList.add('show');
 
-        hostAPI.notify(
-          t('notifyHarvestTitle', { rarity: rName, name: pName }),
-          justHitGoal
-            ? t('notifyHarvestGoalBody', { goal: goalMin, quote: pQuote })
-            : t('notifyHarvestBody', { quote: pQuote })
-        );
+        const nHarvest = I18n.pickNotify('notifyHarvestPool', { rarity: rName, name: pName });
+        const harvestBody = justHitGoal
+          ? `${t('notifyGoalPrefix', { goal: goalMin })}${nHarvest.body}`
+          : nHarvest.body;
+        hostAPI.notify(nHarvest.title, harvestBody);
 
         renderGarden();
         renderStatsAndAlmanac();
@@ -705,7 +705,8 @@
             cycle.totalRounds === 0
               ? t('roundNth', { n: cycle.currentRound })
               : `${cycle.currentRound}/${cycle.totalRounds}`;
-          hostAPI.notify(t('notifyCycleNextTitle'), t('notifyCycleNextBody', { r: rStr }));
+          const nNext = I18n.pickNotify('notifyCycleNextPool', { r: rStr });
+          hostAPI.notify(nNext.title, nNext.body);
           if (cycle.autoStartTimeout) clearTimeout(cycle.autoStartTimeout);
           const transitionToFocus = () => {
             if (!cycle.active) return;
@@ -727,11 +728,13 @@
           const doneRounds = cycle.totalRounds;
           stopCycle(true);
           stageRenderer.spawnBurst('sparkle', 28);
-          hostAPI.notify(t('notifyCycleDoneTitle'), t('notifyCycleDoneBody', { n: doneRounds }));
+          const nDone = I18n.pickNotify('notifyCycleDonePool', { n: doneRounds });
+          hostAPI.notify(nDone.title, nDone.body);
           showToast(t('toastCycleAllDone', { n: doneRounds }));
         }
       } else {
-        hostAPI.notify(t('notifyBreakTitle'), t('notifyBreakBody'));
+        const nBreak = I18n.pickNotify('notifyBreakPool');
+        hostAPI.notify(nBreak.title, nBreak.body);
         showToast(t('toastBreakDone'));
       }
     }
