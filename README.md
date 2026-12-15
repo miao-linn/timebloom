@@ -86,8 +86,6 @@ uv run timebloom
 
 ### 静默启动（无黑框）
 
-直接双击根目录下的 [`start.bat`](start.bat)，或运行：
-
 ```powershell
 uv run timebloom-gui
 ```
@@ -121,7 +119,6 @@ uv run timebloom-gui
 timebloom/
 ├── pyproject.toml              # 项目元数据、依赖与命令行入口
 ├── app.py                      # 兼容根目录启动入口
-├── start.bat                   # Windows 无黑框快捷启动脚本
 ├── LICENSE                     # MIT 开源协议
 ├── src/
 │   └── timebloom/

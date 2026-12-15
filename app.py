@@ -1,4 +1,4 @@
-"""Backward-compatible root launcher for start.bat, shortcuts, and Windows autostart."""
+"""Root launcher for PyInstaller bundling, shortcuts, and Windows autostart."""
 
 import sys
 from pathlib import Path

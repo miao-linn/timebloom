@@ -86,8 +86,6 @@ uv run timebloom
 
 ### Silent Launch (No Console Window)
 
-Double-click [`start.bat`](start.bat) or run:
-
 ```powershell
 uv run timebloom-gui
 ```
@@ -121,7 +119,6 @@ Produces a self-contained portable bundle at `dist\Timebloom\Timebloom.exe` with
 timebloom/
 ├── pyproject.toml              # Package metadata, dependencies & CLI entry points
 ├── app.py                      # Backward-compatible root launcher
-├── start.bat                   # Silent Windows launcher (pythonw.exe)
 ├── LICENSE                     # MIT License
 ├── src/
 │   └── timebloom/
