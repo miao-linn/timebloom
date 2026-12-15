@@ -1873,6 +1873,10 @@
         if (stageRenderer && stageRenderer.setResizing) {
           stageRenderer.setResizing(isResizing);
         }
+      } else if (action.type === 'visibility-changed') {
+        if (stageRenderer && stageRenderer.setVisible) {
+          stageRenderer.setVisible(Boolean(action.value));
+        }
       } else if (action.type === 'toggle-timer') {
         startOrPauseTimer();
       }
@@ -2438,6 +2442,12 @@
       dot.addEventListener('mouseleave', () => {
         tipEl.classList.remove('show');
       });
+    });
+
+    document.addEventListener('visibilitychange', () => {
+      if (stageRenderer && stageRenderer.setVisible) {
+        stageRenderer.setVisible(!document.hidden);
+      }
     });
 
     // Keyboard shortcuts (Esc: close modal, Space: start/pause, M: mute, W: water, S: scene, P: pin)

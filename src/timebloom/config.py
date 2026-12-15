@@ -2,6 +2,7 @@
 
 import json
 import os
+import sys
 from pathlib import Path
 
 APP_NAME = "Timebloom"
@@ -33,12 +34,20 @@ PILL_MIN_H = 60
 PILL_MAX_W = 360
 PILL_MAX_H = 96
 
-# Project directories (works both from src/ layout and root launcher)
-PACKAGE_DIR = Path(__file__).resolve().parent
-PROJECT_ROOT = PACKAGE_DIR.parent.parent
-RENDERER_DIR = PROJECT_ROOT / "renderer"
-LAUNCHER_SCRIPT = PROJECT_ROOT / "app.py"
-ICO_PATH = PROJECT_ROOT / "icon.ico"
+# Project directories (works both from src/ layout and PyInstaller frozen bundle)
+IS_FROZEN = bool(getattr(sys, "frozen", False))
+if IS_FROZEN:
+    BUNDLE_DIR = Path(getattr(sys, "_MEIPASS", Path(sys.executable).resolve().parent))
+    PROJECT_ROOT = Path(sys.executable).resolve().parent
+    LAUNCHER_SCRIPT = Path(sys.executable).resolve()
+else:
+    PACKAGE_DIR = Path(__file__).resolve().parent
+    PROJECT_ROOT = PACKAGE_DIR.parent.parent
+    BUNDLE_DIR = PROJECT_ROOT
+    LAUNCHER_SCRIPT = PROJECT_ROOT / "app.py"
+
+RENDERER_DIR = BUNDLE_DIR / "renderer"
+ICO_PATH = BUNDLE_DIR / "icon.ico"
 LOGO_PNG_PATH = RENDERER_DIR / "logo.png"
 
 

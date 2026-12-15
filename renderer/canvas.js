@@ -359,6 +359,7 @@
       this.cameo = null;
       this.cameoCooldown = 45;
       this._resizing = false;
+      this._visible = true;
       this._frameCounter = 0;
 
       // Particle pools
@@ -493,8 +494,23 @@
       this._resizing = Boolean(flag);
     }
 
+    setVisible(flag) {
+      const next = Boolean(flag);
+      if (next === this._visible) return;
+      this._visible = next;
+      if (!next) {
+        this.stop();
+      } else {
+        this.draw();
+        if (this.pillCanvas && this.state.pillMode) {
+          this.drawPillAvatar();
+        }
+        this.start();
+      }
+    }
+
     start() {
-      if (this.rafId) return;
+      if (this.rafId || !this._visible) return;
       const loop = () => {
         this._frameCounter++;
         if (!this._resizing || this._frameCounter % 3 === 0) {

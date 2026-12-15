@@ -276,12 +276,23 @@ class GardenWindow(QtWidgets.QMainWindow):
             self.setStyleSheet(f"QMainWindow {{ background: {col.name()}; }}")
             self.page.setBackgroundColor(col)
 
+    def _emit_visibility(self, visible: bool) -> None:
+        if hasattr(self, "bridge") and self.bridge is not None:
+            self.bridge.trayAction.emit(
+                json.dumps({"type": "visibility-changed", "value": bool(visible)})
+            )
+
     def showEvent(self, event: QtGui.QShowEvent) -> None:
         super().showEvent(event)
         hwnd = int(self.winId())
         enable_native_dwm_frameless(hwnd)
         if self.always_on_top:
             set_win32_topmost(hwnd, True)
+        self._emit_visibility(not self.isMinimized())
+
+    def hideEvent(self, event: QtGui.QHideEvent) -> None:
+        super().hideEvent(event)
+        self._emit_visibility(False)
 
     def nativeEvent(self, eventType, message):
         if eventType in (b"windows_generic_MSG", "windows_generic_MSG"):
@@ -300,6 +311,7 @@ class GardenWindow(QtWidgets.QMainWindow):
         super().changeEvent(event)
         if event.type() == QtCore.QEvent.WindowStateChange:
             self._emit_maximize_state()
+            self._emit_visibility(self.isVisible() and not self.isMinimized())
 
     def update_tray_tooltip(self, tooltip: str) -> None:
         self.tray.setToolTip(tooltip or APP_WINDOW_TITLE)

@@ -6,7 +6,7 @@ from pathlib import Path
 from PyQt5 import QtCore, QtGui
 from PyQt5.QtCore import Qt
 
-from .config import ICO_PATH, LOGO_PNG_PATH
+from .config import ICO_PATH, IS_FROZEN, LOGO_PNG_PATH
 
 _SPROUT_ART = [
     "................",
@@ -55,7 +55,9 @@ def render_sprout_qimage(size: int) -> QtGui.QImage:
 
 
 def ensure_icon_assets() -> Path:
-    """Write multi-resolution icon.ico and renderer/logo.png."""
+    """Write multi-resolution icon.ico and renderer/logo.png (skip overwrite in frozen bundle)."""
+    if IS_FROZEN and ICO_PATH.exists() and LOGO_PNG_PATH.exists():
+        return ICO_PATH
     sizes = [16, 32, 48, 64, 128, 256]
     png_blobs = []
     for sz in sizes:

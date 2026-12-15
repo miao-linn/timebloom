@@ -6,7 +6,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from .config import APP_NAME, APP_USER_MODEL_ID, LAUNCHER_SCRIPT, LEGACY_APP_NAME
+from .config import APP_NAME, APP_USER_MODEL_ID, IS_FROZEN, LAUNCHER_SCRIPT, LEGACY_APP_NAME
 
 if sys.platform == "win32":
     import winreg
@@ -352,8 +352,11 @@ def set_autostart_state(enabled: bool, minimized: bool = False) -> dict:
             except FileNotFoundError:
                 pass
             if enabled:
-                pyw = get_pythonw_path()
-                cmd = f'"{pyw}" "{LAUNCHER_SCRIPT}"'
+                if IS_FROZEN:
+                    cmd = f'"{Path(sys.executable).resolve()}"'
+                else:
+                    pyw = get_pythonw_path()
+                    cmd = f'"{pyw}" "{LAUNCHER_SCRIPT}"'
                 if minimized:
                     cmd += " --minimized"
                 winreg.SetValueEx(key, APP_NAME, 0, winreg.REG_SZ, cmd)
@@ -372,8 +375,17 @@ def create_desktop_shortcut(ico_path: Path) -> dict:
     if sys.platform != "win32":
         return {"ok": False, "error": "仅支持 Windows 系统"}
     try:
-        pyw = get_pythonw_path()
-        workdir = LAUNCHER_SCRIPT.parent
+        if IS_FROZEN:
+            exe_path = Path(sys.executable).resolve()
+            target_path = str(exe_path)
+            args_str = ""
+            workdir = exe_path.parent
+            icon_loc = f"{exe_path},0"
+        else:
+            target_path = str(get_pythonw_path())
+            args_str = f'"{LAUNCHER_SCRIPT}"'
+            workdir = LAUNCHER_SCRIPT.parent
+            icon_loc = f"{ico_path},0"
 
         def ps_escape(s: str) -> str:
             return s.replace("'", "''")
@@ -384,10 +396,10 @@ def create_desktop_shortcut(ico_path: Path) -> dict:
             "$lnk = Join-Path $desktop 'Timebloom.lnk';"
             "$ws = New-Object -ComObject WScript.Shell;"
             "$sc = $ws.CreateShortcut($lnk);"
-            f"$sc.TargetPath = '{ps_escape(str(pyw))}';"
-            f"$sc.Arguments = '\"{ps_escape(str(LAUNCHER_SCRIPT))}\"';"
+            f"$sc.TargetPath = '{ps_escape(target_path)}';"
+            f"$sc.Arguments = '{ps_escape(args_str)}';"
             f"$sc.WorkingDirectory = '{ps_escape(str(workdir))}';"
-            f"$sc.IconLocation = '{ps_escape(str(ico_path))},0';"
+            f"$sc.IconLocation = '{ps_escape(icon_loc)}';"
             "$sc.Description = 'Timebloom · 拾光花开';"
             "$sc.Save();"
             "Write-Output $lnk"
