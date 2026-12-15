@@ -118,8 +118,10 @@
     setBgColor(hexColor) {
       if (qtBridge && qtBridge.setBgColor) qtBridge.setBgColor(hexColor);
     },
-    setPillHover(hovered) {
-      if (qtBridge && qtBridge.setPillHover) qtBridge.setPillHover(Boolean(hovered));
+    updatePillState(payload) {
+      if (qtBridge && qtBridge.updatePillState) {
+        qtBridge.updatePillState(JSON.stringify(payload));
+      }
     },
     getAutoStart() {
       return new Promise((resolve) => {
@@ -896,6 +898,64 @@
         })
       : t('appTitle');
     hostAPI.updateTrayStatus(statusText);
+    syncPillHUD();
+  }
+
+  let lastPillAvatarKey = '';
+  let cachedPillAvatarUrl = '';
+
+  function syncPillHUD(forceAvatar = false) {
+    if (!qtBridge || !qtBridge.updatePillState) return;
+    const cs = getComputedStyle(document.body);
+    const formatted = formatTime(timer.remainingSec);
+    const progress =
+      timer.totalSec > 0 ? Math.max(0, Math.min(1, 1 - timer.remainingSec / timer.totalSec)) : 0;
+
+    let tagTxt = '';
+    if (cycle.active) {
+      const r =
+        cycle.totalRounds === 0
+          ? t('roundNth', { n: cycle.currentRound })
+          : `${cycle.currentRound}/${cycle.totalRounds}`;
+      tagTxt = timer.mode === 'break' ? t('pillRoundBreak', { r }) : t('pillRoundFocus', { r });
+    } else {
+      tagTxt = timer.mode === 'break' ? t('pillBreak') : t('pillFocus');
+    }
+
+    const compKey = `${saveData.companion || 'orange_cat'}|${saveData.potStyle || 'auto'}|${
+      timer.bloomedPlant ? timer.bloomedPlant.id : ''
+    }`;
+    let avatarDataUrl;
+    if ((forceAvatar || compKey !== lastPillAvatarKey) && stageRenderer && $('pill-avatar-canvas')) {
+      try {
+        stageRenderer.drawPillAvatar();
+        cachedPillAvatarUrl = $('pill-avatar-canvas').toDataURL('image/png');
+        lastPillAvatarKey = compKey;
+      } catch (_) {}
+    }
+    if (cachedPillAvatarUrl) {
+      avatarDataUrl = cachedPillAvatarUrl;
+    }
+
+    hostAPI.updatePillState({
+      time: formatted,
+      progress: timer.bloomedPlant ? 1 : progress,
+      mode: timer.mode,
+      tag: tagTxt,
+      running: Boolean(timer.running),
+      pinned: Boolean(windowState.alwaysOnTop),
+      isLight: document.body.classList.contains('light-theme'),
+      bgPanel: cs.getPropertyValue('--bg-panel').trim() || '#202924',
+      bgCard: cs.getPropertyValue('--bg-card').trim() || '#28332d',
+      bgDeep: cs.getPropertyValue('--bg-deep').trim() || '#171d1a',
+      border: cs.getPropertyValue('--border-pixel').trim() || '#3b4c42',
+      accent: cs.getPropertyValue('--green').trim() || '#79cf6b',
+      accentBreak: cs.getPropertyValue('--sky').trim() || '#6ec4e8',
+      textMain: cs.getPropertyValue('--text-main').trim() || '#f4efe2',
+      textSub: cs.getPropertyValue('--text-sub').trim() || '#a9baa9',
+      btnText: cs.getPropertyValue('--btn-text').trim() || '#132114',
+      ...(avatarDataUrl ? { avatarDataUrl } : {}),
+    });
   }
 
   function syncStage() {
@@ -921,6 +981,7 @@
     });
     updateWeatherChips();
     updateSceneQuickButton();
+    syncPillHUD(true);
   }
 
   function updateSceneQuickButton() {
@@ -1555,6 +1616,7 @@
     document.body.classList.toggle('light-theme', Boolean(themeObj && themeObj.light));
     const bgDeep = getComputedStyle(document.body).getPropertyValue('--bg-deep').trim();
     if (bgDeep) hostAPI.setBgColor(bgDeep);
+    syncPillHUD(false);
   }
 
   function applyDecorFoldState() {
@@ -1787,11 +1849,8 @@
       setAppWindowMode(windowState.windowMode === 'pill' ? 'normal' : 'pill');
     });
 
-    // Pill Widget drag, hover-to-solid translucency & controls
+    // Pill Widget drag & controls (fallback DOM pill)
     const pillWidgetEl = $('pill-widget');
-    pillWidgetEl.addEventListener('mouseenter', () => hostAPI.setPillHover(true));
-    pillWidgetEl.addEventListener('mouseleave', () => hostAPI.setPillHover(false));
-
     let pillPress = null;
     let lastPillClick = { time: 0, x: 0, y: 0 };
     pillWidgetEl.addEventListener('mousedown', (e) => {
@@ -1886,6 +1945,15 @@
         }
       } else if (action.type === 'toggle-timer') {
         startOrPauseTimer();
+      } else if (action.type === 'pet-companion') {
+        const comp = getActiveCompanion();
+        if (comp.id !== 'none') {
+          if (comp.sfx === 'magic') soundEngine.playMagic();
+          else if (comp.sfx === 'bell') soundEngine.playShrineBell();
+          else soundEngine.playMeow();
+        } else {
+          soundEngine.playWater();
+        }
       }
     });
 

@@ -36,6 +36,7 @@ from .config import (
     RENDERER_DIR,
 )
 from .icons import create_pixel_sprout_icon, ensure_icon_assets
+from .pill_hud import PillHUDWindow
 from .win32_utils import (
     apply_win32_taskbar_icon,
     bring_win32_window_to_front,
@@ -60,12 +61,16 @@ class GardenWindow(QtWidgets.QMainWindow):
         self.lang = "zh"
         self.normal_geometry = None
         self._force_quitting = False
-        self._opacity_anim = QtCore.QPropertyAnimation(self, b"windowOpacity", self)
-        self._opacity_anim.setDuration(140)
-        self._opacity_anim.setEasingCurve(QtCore.QEasingCurve.OutCubic)
 
         self.ico_path = ensure_icon_assets()
         self.app_icon = create_pixel_sprout_icon()
+        self.pill_hud = PillHUDWindow(
+            app_icon=self.app_icon,
+            on_toggle_timer=lambda: self.bridge.trayAction.emit(json.dumps({"type": "toggle-timer"})),
+            on_toggle_pin=self._toggle_pin_from_tray,
+            on_switch_mode=self._switch_mode_from_tray,
+            on_pet_avatar=lambda: self.bridge.trayAction.emit(json.dumps({"type": "pet-companion"})),
+        )
         self.setWindowTitle(APP_WINDOW_TITLE)
         self.setWindowIcon(self.app_icon)
         self.setWindowFlags(Qt.FramelessWindowHint | Qt.Window)
@@ -165,16 +170,17 @@ class GardenWindow(QtWidgets.QMainWindow):
 
     def _on_tray_activated(self, reason) -> None:
         if reason == QtWidgets.QSystemTrayIcon.Trigger:
-            if self.isVisible() and not self.isMinimized():
-                self.hide()
+            active_win = self.pill_hud if self.window_mode == "pill" else self
+            if active_win.isVisible() and not active_win.isMinimized():
+                active_win.hide()
             else:
                 self.bring_to_front()
         elif reason == QtWidgets.QSystemTrayIcon.DoubleClick:
             self.bring_to_front()
 
     def _switch_mode_from_tray(self, mode: str) -> None:
-        self.bring_to_front()
         self.apply_window_mode(mode)
+        self.bring_to_front()
         self.bridge.trayAction.emit(
             json.dumps({"type": "window-mode-changed", "value": self.window_mode})
         )
@@ -186,6 +192,9 @@ class GardenWindow(QtWidgets.QMainWindow):
         )
 
     def bring_to_front(self) -> None:
+        if self.window_mode == "pill":
+            self.pill_hud.bring_to_front()
+            return
         if self.isMinimized():
             self.showNormal()
         self.show()
@@ -210,16 +219,20 @@ class GardenWindow(QtWidgets.QMainWindow):
             self.setWindowFlags(flags)
             self.show()
             enable_native_dwm_frameless(int(self.winId()))
-        if self.always_on_top:
+        self.pill_hud.apply_pin(self.always_on_top)
+        if self.always_on_top and self.isVisible():
             self.raise_()
         self._rebuild_tray_menu()
 
     def apply_window_mode(self, mode: str) -> None:
         target = mode if mode in ("normal", "mini", "pill") else "normal"
         if target == self.window_mode:
+            if target == "pill" and not self.pill_hud.isVisible():
+                self.pill_hud.show_hud(anchor_pos=self.pos(), pinned=self.always_on_top)
             return
 
-        if self.window_mode == "normal":
+        prev_mode = self.window_mode
+        if prev_mode == "normal":
             if self.isMaximized():
                 self.showNormal()
             self.normal_geometry = self.geometry()
@@ -228,16 +241,12 @@ class GardenWindow(QtWidgets.QMainWindow):
         self.mini_mode = target == "mini"
 
         if target == "pill":
-            self.setMinimumSize(PILL_MIN_W, PILL_MIN_H)
-            self.setMaximumSize(PILL_MAX_W, PILL_MAX_H)
-            self.resize(PILL_WIDTH, PILL_HEIGHT)
-            screen = QtWidgets.QApplication.primaryScreen()
-            if screen:
-                geo = screen.availableGeometry()
-                nx = min(self.x(), geo.x() + geo.width() - PILL_WIDTH - 24)
-                ny = max(self.y(), geo.y() + 24)
-                self.move(nx, ny)
+            # Hide WebEngine main window (0% GPU sleep) and surface per-pixel translucent Pill HUD
+            anchor = self.pos()
+            self.hide()
+            self.pill_hud.show_hud(anchor_pos=anchor, pinned=self.always_on_top)
         elif target == "mini":
+            self.pill_hud.hide()
             self.setMinimumSize(MINI_MIN_W, MINI_MIN_H)
             self.setMaximumSize(MINI_MAX_W, MINI_MAX_H)
             self.resize(MINI_WIDTH, MINI_HEIGHT)
@@ -247,37 +256,30 @@ class GardenWindow(QtWidgets.QMainWindow):
                 nx = min(self.x(), geo.x() + geo.width() - MINI_WIDTH - 24)
                 ny = max(self.y(), geo.y() + 24)
                 self.move(nx, ny)
+            if prev_mode == "pill":
+                self.bring_to_front()
         else:
+            self.pill_hud.hide()
             self.setMaximumSize(16777215, 16777215)
             self.setMinimumSize(NORMAL_MIN_W, NORMAL_MIN_H)
             if self.normal_geometry is not None:
                 self.setGeometry(self.normal_geometry)
             else:
                 self.resize(NORMAL_WIDTH, NORMAL_HEIGHT)
+            if prev_mode == "pill":
+                self.bring_to_front()
 
-        if self.always_on_top:
+        if self.always_on_top and target != "pill":
             set_win32_topmost(int(self.winId()), True)
-        self._animate_opacity(0.68 if target == "pill" else 1.0)
         self._rebuild_tray_menu()
         self._emit_maximize_state()
 
-    def _animate_opacity(self, target_opacity: float) -> None:
-        self._opacity_anim.stop()
-        self._opacity_anim.setStartValue(self.windowOpacity())
-        self._opacity_anim.setEndValue(float(target_opacity))
-        self._opacity_anim.start()
-
-    def set_pill_hover(self, hovered: bool) -> None:
-        if self.window_mode != "pill":
-            if self.windowOpacity() < 0.99:
-                self._animate_opacity(1.0)
-            return
-        self._animate_opacity(0.96 if hovered else 0.68)
-
-    def leaveEvent(self, event: QtCore.QEvent) -> None:
-        super().leaveEvent(event)
-        if self.window_mode == "pill":
-            self._animate_opacity(0.68)
+    def update_pill_state(self, raw_json: str) -> None:
+        try:
+            data = json.loads(raw_json)
+            self.pill_hud.update_state(data)
+        except Exception:
+            pass
 
     def apply_mini_mode(self, flag: bool) -> None:
         self.apply_window_mode("mini" if flag else "normal")
@@ -368,6 +370,11 @@ class GardenWindow(QtWidgets.QMainWindow):
 
     def force_quit(self) -> None:
         self._force_quitting = True
+        try:
+            self.pill_hud.hide()
+            self.pill_hud.deleteLater()
+        except Exception:
+            pass
         server = getattr(self, "_instance_server", None)
         if server is not None:
             try:

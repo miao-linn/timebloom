@@ -1,0 +1,419 @@
+"""True per-pixel translucent floating Pill HUD for Timebloom.
+
+Idle state (mouse away):
+  - Completely frameless & background-free; only crisp outlined countdown digits
+    and an ultra-thin 3px progress line float on screen.
+  - All empty pixels around the timer are alpha=0 (100% click-through on Windows).
+
+Hover state (mouse over timer):
+  - Smoothly fades in the full themed pixel card with companion avatar,
+    mode tag, progress bar, and 4 quick-action buttons (Play/Pause, Pin, Mini, Expand).
+  - Supports smooth drag repositioning and double-click to restore Full View.
+"""
+
+from __future__ import annotations
+
+import base64
+from typing import Callable, Optional
+
+from PyQt5 import QtCore, QtGui, QtWidgets
+from PyQt5.QtCore import QPoint, QRect, QRectF, Qt, pyqtProperty
+
+from .win32_utils import bring_win32_window_to_front, set_win32_topmost
+
+
+class PillHUDWindow(QtWidgets.QWidget):
+    """Per-pixel alpha floating timer HUD with smooth hover-to-reveal."""
+
+    HUD_W = 276
+    HUD_H = 72
+
+    def __init__(
+        self,
+        app_icon: QtGui.QIcon,
+        on_toggle_timer: Callable[[], None],
+        on_toggle_pin: Callable[[], None],
+        on_switch_mode: Callable[[str], None],
+        on_pet_avatar: Callable[[], None],
+    ):
+        super().__init__(None)
+        self._on_toggle_timer = on_toggle_timer
+        self._on_toggle_pin = on_toggle_pin
+        self._on_switch_mode = on_switch_mode
+        self._on_pet_avatar = on_pet_avatar
+
+        self.setWindowTitle("Timebloom")
+        self.setWindowIcon(app_icon)
+        self.setWindowFlags(Qt.FramelessWindowHint | Qt.Window)
+        self.setAttribute(Qt.WA_TranslucentBackground, True)
+        self.setAttribute(Qt.WA_DeleteOnClose, False)
+        self.setMouseTracking(True)
+        self.setFixedSize(self.HUD_W, self.HUD_H)
+
+        # Dynamic state synced from JS renderer
+        self._state = {
+            "time": "25:00",
+            "progress": 0.0,
+            "mode": "focus",
+            "tag": "专注",
+            "running": False,
+            "pinned": False,
+            "isLight": False,
+            "bgPanel": "#202924",
+            "bgCard": "#28332d",
+            "bgDeep": "#171d1a",
+            "border": "#3b4c42",
+            "accent": "#79cf6b",
+            "accentBreak": "#6ec4e8",
+            "textMain": "#f4efe2",
+            "textSub": "#a9baa9",
+            "btnText": "#132114",
+        }
+        self._avatar_pm: Optional[QtGui.QPixmap] = None
+        self._last_avatar_url: str = ""
+
+        # Smooth hover reveal animation (0.0 = digits + thin bar only, 1.0 = full pill card)
+        self._reveal = 0.0
+        self._hovered = False
+        self._hover_btn: Optional[str] = None
+        self._dragging = False
+        self._drag_offset = QPoint()
+        self._moved_during_press = False
+        self._has_positioned = False
+
+        self._anim = QtCore.QPropertyAnimation(self, b"reveal", self)
+        self._anim.setDuration(160)
+        self._anim.setEasingCurve(QtCore.QEasingCurve.OutCubic)
+
+        self._leave_timer = QtCore.QTimer(self)
+        self._leave_timer.setSingleShot(True)
+        self._leave_timer.setInterval(150)
+        self._leave_timer.timeout.connect(self._collapse_to_idle)
+
+        # Layout rects (matching 276x72 footprint)
+        self._avatar_rect = QRect(10, 12, 48, 48)
+        self._timer_zone_rect = QRect(62, 13, 112, 42)
+        self._btn_rects = {
+            "play": QRect(216, 12, 24, 22),
+            "pin": QRect(243, 12, 24, 22),
+            "mini": QRect(216, 38, 24, 22),
+            "expand": QRect(243, 38, 24, 22),
+        }
+
+    # --- Animated property ---
+    def _get_reveal(self) -> float:
+        return self._reveal
+
+    def _set_reveal(self, val: float) -> None:
+        self._reveal = max(0.0, min(1.0, float(val)))
+        self.update()
+
+    reveal = pyqtProperty(float, fget=_get_reveal, fset=_set_reveal)
+
+    def _animate_reveal(self, target: float) -> None:
+        self._anim.stop()
+        self._anim.setStartValue(self._reveal)
+        self._anim.setEndValue(float(target))
+        self._anim.start()
+
+    def _collapse_to_idle(self) -> None:
+        if not self._dragging and not self.rect().contains(self.mapFromGlobal(QtGui.QCursor.pos())):
+            self._hovered = False
+            self._hover_btn = None
+            self._animate_reveal(0.0)
+
+    # --- Public API ---
+    def update_state(self, data: dict) -> None:
+        if not isinstance(data, dict):
+            return
+        avatar_url = data.pop("avatarDataUrl", None)
+        self._state.update(data)
+
+        if avatar_url and avatar_url != self._last_avatar_url:
+            self._last_avatar_url = avatar_url
+            try:
+                if "," in avatar_url:
+                    raw = base64.b64decode(avatar_url.split(",", 1)[1])
+                    pm = QtGui.QPixmap()
+                    if pm.loadFromData(raw, "PNG"):
+                        self._avatar_pm = pm
+            except Exception:
+                pass
+        self.update()
+
+    def apply_pin(self, pinned: bool) -> None:
+        self._state["pinned"] = bool(pinned)
+        handle = self.windowHandle()
+        if handle is not None:
+            handle.setFlag(Qt.WindowStaysOnTopHint, bool(pinned))
+        if self.isVisible():
+            set_win32_topmost(int(self.winId()), bool(pinned))
+        self.update()
+
+    def show_hud(self, anchor_pos: Optional[QPoint] = None, pinned: bool = False) -> None:
+        self._state["pinned"] = bool(pinned)
+        if not self._has_positioned:
+            screen = QtWidgets.QApplication.primaryScreen()
+            if screen:
+                geo = screen.availableGeometry()
+                if anchor_pos is not None:
+                    nx = max(geo.x() + 12, min(anchor_pos.x(), geo.x() + geo.width() - self.HUD_W - 16))
+                    ny = max(geo.y() + 12, min(anchor_pos.y(), geo.y() + geo.height() - self.HUD_H - 16))
+                else:
+                    nx = geo.x() + geo.width() - self.HUD_W - 28
+                    ny = geo.y() + 28
+                self.move(nx, ny)
+            self._has_positioned = True
+
+        self._reveal = 0.0
+        self._hovered = False
+        self._hover_btn = None
+        self.show()
+        self.apply_pin(pinned)
+        self.raise_()
+        self.update()
+
+    def bring_to_front(self) -> None:
+        if self.isMinimized():
+            self.showNormal()
+        self.show()
+        self.raise_()
+        self.activateWindow()
+        bring_win32_window_to_front(int(self.winId()))
+
+    # --- Mouse & Hover Events ---
+    def enterEvent(self, event: QtCore.QEvent) -> None:
+        super().enterEvent(event)
+        self._leave_timer.stop()
+        self._hovered = True
+        self._animate_reveal(1.0)
+
+    def leaveEvent(self, event: QtCore.QEvent) -> None:
+        super().leaveEvent(event)
+        if not self._dragging:
+            self._leave_timer.start()
+
+    def _hit_control(self, pos: QPoint) -> Optional[str]:
+        if self._reveal < 0.35:
+            return None
+        for key, rect in self._btn_rects.items():
+            if rect.contains(pos):
+                return key
+        if self._avatar_rect.contains(pos):
+            return "avatar"
+        return None
+
+    def mousePressEvent(self, event: QtGui.QMouseEvent) -> None:
+        if event.button() != Qt.LeftButton:
+            return
+        self._moved_during_press = False
+        hit = self._hit_control(event.pos())
+        if hit is None:
+            self._dragging = True
+            self._drag_offset = event.globalPos() - self.frameGeometry().topLeft()
+            event.accept()
+            return
+        event.accept()
+
+    def mouseMoveEvent(self, event: QtGui.QMouseEvent) -> None:
+        if self._dragging and (event.buttons() & Qt.LeftButton):
+            self._moved_during_press = True
+            self.move(event.globalPos() - self._drag_offset)
+            event.accept()
+            return
+        prev = self._hover_btn
+        self._hover_btn = self._hit_control(event.pos())
+        self.setCursor(Qt.PointingHandCursor if self._hover_btn else Qt.SizeAllCursor)
+        if prev != self._hover_btn:
+            self.update()
+
+    def mouseReleaseEvent(self, event: QtGui.QMouseEvent) -> None:
+        if event.button() != Qt.LeftButton:
+            return
+        was_drag = self._dragging and self._moved_during_press
+        self._dragging = False
+        if was_drag:
+            return
+
+        hit = self._hit_control(event.pos())
+        if hit == "play":
+            self._on_toggle_timer()
+        elif hit == "pin":
+            self._on_toggle_pin()
+        elif hit == "mini":
+            self._on_switch_mode("mini")
+        elif hit == "expand":
+            self._on_switch_mode("normal")
+        elif hit == "avatar":
+            self._on_pet_avatar()
+
+    def mouseDoubleClickEvent(self, event: QtGui.QMouseEvent) -> None:
+        if event.button() == Qt.LeftButton and self._hit_control(event.pos()) is None:
+            self._on_switch_mode("normal")
+
+    def closeEvent(self, event: QtGui.QCloseEvent) -> None:
+        event.ignore()
+        self.hide()
+
+    # --- Custom Crisp Pixel Painting ---
+    def paintEvent(self, event: QtGui.QPaintEvent) -> None:
+        p = QtGui.QPainter(self)
+        p.setRenderHint(QtGui.QPainter.Antialiasing, False)
+
+        r = self._reveal
+        st = self._state
+        is_break = st.get("mode") == "break"
+        accent = QtGui.QColor(st["accentBreak"] if is_break else st["accent"])
+        bg_panel = QtGui.QColor(st["bgPanel"])
+        bg_card = QtGui.QColor(st["bgCard"])
+        bg_deep = QtGui.QColor(st["bgDeep"])
+        border_col = QtGui.QColor(st["border"])
+        text_main = QtGui.QColor(st["textMain"])
+        text_sub = QtGui.QColor(st["textSub"])
+        btn_text = QtGui.QColor(st["btnText"])
+
+        # 1. Idle minimal hit-zone (alpha=1/255: completely invisible yet catches hover on digits)
+        #    Everything outside this compact timer rect stays alpha=0 -> 100% click-through!
+        if r < 0.02:
+            p.fillRect(self._timer_zone_rect, QtGui.QColor(0, 0, 0, 1))
+
+        # 2. Full themed Pill Card (fades smoothly with `r`)
+        if r > 0.01:
+            p.save()
+            p.setOpacity(r * 0.96)
+            # Outer card panel + crisp 2px pixel border
+            p.fillRect(0, 0, self.HUD_W, self.HUD_H, bg_panel)
+            p.setPen(QtGui.QPen(border_col, 2))
+            p.drawRect(1, 1, self.HUD_W - 2, self.HUD_H - 2)
+            # Top 2px theme accent bar
+            p.fillRect(2, 2, self.HUD_W - 4, 2, accent)
+
+            # Left companion avatar frame
+            av = self._avatar_rect
+            p.fillRect(av, bg_card)
+            av_border = QtGui.QColor("#f4c552") if self._hover_btn == "avatar" else border_col
+            p.setPen(QtGui.QPen(av_border, 2))
+            p.drawRect(av.adjusted(1, 1, -1, -1))
+            if self._avatar_pm is not None and not self._avatar_pm.isNull():
+                scaled = self._avatar_pm.scaled(42, 42, Qt.KeepAspectRatio, Qt.FastTransformation)
+                px = av.x() + (av.width() - scaled.width()) // 2
+                py = av.y() + (av.height() - scaled.height()) // 2
+                p.drawPixmap(px, py, scaled)
+
+            # Mode tag right beside timer
+            tag_txt = str(st.get("tag") or "")
+            if tag_txt:
+                tag_font = QtGui.QFont("Microsoft YaHei UI", 8)
+                tag_font.setBold(True)
+                p.setFont(tag_font)
+                p.setPen(accent)
+                p.drawText(QRect(156, 17, 52, 22), Qt.AlignRight | Qt.AlignVCenter, tag_txt)
+
+            # Right 2x2 pixel control buttons
+            self._draw_controls(p, bg_card, border_col, accent, text_main, text_sub, btn_text)
+            p.restore()
+
+        # 3. Always-visible Timer Digits (smoothly shifts from outlined floating white -> theme color)
+        time_str = str(st.get("time") or "25:00")
+        t_font = QtGui.QFont("Cascadia Mono", 17)
+        t_font.setStyleHint(QtGui.QFont.Monospace)
+        t_font.setBold(True)
+        p.setFont(t_font)
+
+        # In idle mode, keep digits centered in timer zone; on hover, align neatly with card
+        t_rect = QRect(66, 15, 108, 30)
+
+        # Soft dark 1px outline when floating transparently so digits pop on BOTH white & black apps
+        if r < 0.95:
+            outline_alpha = int(round((1.0 - r) * 215))
+            if outline_alpha > 4:
+                p.setPen(QtGui.QColor(12, 16, 20, outline_alpha))
+                for ox, oy in ((-1, 0), (1, 0), (0, -1), (0, 1), (0, 2)):
+                    p.drawText(t_rect.translated(ox, oy), Qt.AlignLeft | Qt.AlignVCenter, time_str)
+
+        # Blend digit fill from crisp luminous ivory (#f9f7f2) in idle -> theme textMain when card shows
+        fg = self._lerp_color(QtGui.QColor("#f9f7f2"), text_main, r)
+        p.setPen(fg)
+        p.drawText(t_rect, Qt.AlignLeft | Qt.AlignVCenter, time_str)
+
+        # 4. Always-visible Progress Bar (ultra-thin 3px in idle -> crisp 6px framed bar on hover)
+        prog = max(0.0, min(1.0, float(st.get("progress") or 0.0)))
+        bar_x = 68
+        bar_w = int(round(92 + r * 48))  # compact 92px under digits -> full 140px inside card
+        bar_h = int(round(3 + r * 3))    # 3px ultra-thin line -> 6px pixel bar
+        bar_y = 48
+
+        track_col = self._lerp_color(QtGui.QColor(16, 22, 26, 145), bg_deep, r)
+        p.fillRect(bar_x, bar_y, bar_w, bar_h, track_col)
+        if r > 0.25:
+            b_col = QtGui.QColor(border_col)
+            b_col.setAlpha(int(round(r * 255)))
+            p.setPen(QtGui.QPen(b_col, 1))
+            p.drawRect(bar_x, bar_y, bar_w - 1, bar_h - 1)
+
+        inner_w = max(0, bar_w - (2 if r > 0.25 else 0))
+        fill_w = int(round(inner_w * prog))
+        if fill_w > 0:
+            inset = 1 if r > 0.25 else 0
+            p.fillRect(bar_x + inset, bar_y + inset, fill_w, max(1, bar_h - inset * 2), accent)
+
+        p.end()
+
+    def _draw_controls(
+        self,
+        p: QtGui.QPainter,
+        bg_card: QtGui.QColor,
+        border_col: QtGui.QColor,
+        accent: QtGui.QColor,
+        text_main: QtGui.QColor,
+        text_sub: QtGui.QColor,
+        btn_text: QtGui.QColor,
+    ) -> None:
+        running = bool(self._state.get("running"))
+        pinned = bool(self._state.get("pinned"))
+
+        specs = [
+            ("play", "⏸" if running else "▶", True, False),
+            ("pin", "📌", False, pinned),
+            ("mini", "🪴", False, False),
+            ("expand", "⊞", False, False),
+        ]
+
+        btn_font = QtGui.QFont("Segoe UI Emoji", 9)
+        sym_font = QtGui.QFont("Segoe UI Symbol", 10)
+        sym_font.setBold(True)
+
+        for key, label, is_primary, is_active in specs:
+            rect = self._btn_rects[key]
+            hovered = self._hover_btn == key
+
+            if is_primary:
+                fill = accent.lighter(110) if hovered else accent
+                bdr = accent.darker(135)
+                fg = btn_text
+            elif is_active:
+                fill = QtGui.QColor(accent.red(), accent.green(), accent.blue(), 55)
+                bdr = accent
+                fg = accent
+            else:
+                fill = bg_card.lighter(115) if hovered else bg_card
+                bdr = accent if hovered else border_col
+                fg = text_main if hovered else text_sub
+
+            p.fillRect(rect, fill)
+            p.setPen(QtGui.QPen(bdr, 1))
+            p.drawRect(rect.adjusted(0, 0, -1, -1))
+
+            p.setFont(sym_font if key in ("play", "expand") else btn_font)
+            p.setPen(fg)
+            p.drawText(rect, Qt.AlignCenter, label)
+
+    @staticmethod
+    def _lerp_color(c1: QtGui.QColor, c2: QtGui.QColor, t: float) -> QtGui.QColor:
+        t = max(0.0, min(1.0, t))
+        return QtGui.QColor(
+            int(round(c1.red() + (c2.red() - c1.red()) * t)),
+            int(round(c1.green() + (c2.green() - c1.green()) * t)),
+            int(round(c1.blue() + (c2.blue() - c1.blue()) * t)),
+            int(round(c1.alpha() + (c2.alpha() - c1.alpha()) * t)),
+        )
