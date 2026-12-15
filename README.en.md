@@ -56,11 +56,12 @@ Turn every focused session into a blooming pixel plant — accompanied by 12 ani
 
 ## 🚀 Quick Start
 
-### Option 1: Download Portable `.exe` (Recommended — No Python Required)
+### Option 1: Download Installer or Portable Build (Recommended — No Python Required)
 
-1. Go to [**Releases**](../../releases/latest) and download the latest `Timebloom-v*-win64.zip`.
-2. Extract the archive to any folder (keep the accompanying `_internal` directory intact) and double-click **`Timebloom.exe`** to launch instantly.
-3. Open **⚙️ Settings** inside the app to create a Desktop shortcut or enable **Launch at Startup** in one click.
+1. Go to [**Releases**](../../releases/latest):
+   - **Standard Installer (Recommended)**: Download the single-file `Timebloom-v*-Setup.exe` (~58 MB, no admin rights needed, clean uninstall via Windows Settings);
+   - **Portable Archive**: Download `Timebloom-v*-win64.zip`, extract, and double-click `Timebloom.exe`.
+2. Open **⚙️ Settings** inside the app to create a Desktop shortcut or enable **Launch at Startup** in one click.
 
 ### Option 2: Run from Source (Developers)
 
@@ -86,13 +87,15 @@ uv run timebloom
 > uv run --no-sync timebloom
 > ```
 
-### Build Standalone Windows `.exe`
+### Build Standalone Windows `.exe` & Installer
 
 ```powershell
-.\packaging\build_exe.ps1
-```
+# Build trimmed portable bundle at dist\Timebloom\Timebloom.exe
+powershell -ExecutionPolicy Bypass -File .\packaging\build_exe.ps1
 
-Produces a trimmed, self-contained portable bundle at `dist\Timebloom\Timebloom.exe` with embedded pixel icon and Windows version metadata.
+# Compile single-file installer at dist\Timebloom-v1.4.0-Setup.exe (requires Inno Setup 6)
+powershell -ExecutionPolicy Bypass -File .\packaging\build_installer.ps1
+```
 
 ---
 

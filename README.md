@@ -58,9 +58,10 @@
 
 ### 方式一：直接下载即用（推荐，无需 Python）
 
-1. 前往本仓库右侧的 [**Releases**](../../releases/latest) 页面，下载最新版的 `Timebloom-v*-win64.zip`。
-2. 将压缩包解压到任意文件夹（注意保留同级 `_internal` 目录），双击 **`Timebloom.exe`** 即可秒开使用。
-3. 可在应用右上角 **⚙️ 设置** 中一键创建桌面快捷方式或开启开机自启动。
+1. 前往本仓库右侧的 [**Releases**](../../releases/latest) 页面：
+   - **安装版（推荐）**：下载单个安装包 `Timebloom-v*-Setup.exe`（约 58 MB，免管理员权限一键安装，系统设置中可随时干净卸载）；
+   - **绿色便携版**：下载 `Timebloom-v*-win64.zip`，解压后双击 `Timebloom.exe` 直接运行。
+2. 安装/启动后，可在应用右上角 **⚙️ 设置** 中一键创建桌面快捷方式或开启开机自启动。
 
 ### 方式二：从源码运行（开发者）
 
@@ -86,13 +87,15 @@ uv run timebloom
 > uv run --no-sync timebloom
 > ```
 
-### 自行打包 Windows 便携版 `.exe`
+### 自行打包 Windows `.exe` 与安装包
 
 ```powershell
-.\packaging\build_exe.ps1
-```
+# 构建精简便携版 dist\Timebloom\Timebloom.exe
+powershell -ExecutionPolicy Bypass -File .\packaging\build_exe.ps1
 
-构建完成后在 `dist\Timebloom\Timebloom.exe` 生成已裁剪精简的便携版程序（自带小花盆图标与版本信息）。
+# 进一步编译为单文件安装包 dist\Timebloom-v1.4.0-Setup.exe（需 Inno Setup 6）
+powershell -ExecutionPolicy Bypass -File .\packaging\build_installer.ps1
+```
 
 ---
 
