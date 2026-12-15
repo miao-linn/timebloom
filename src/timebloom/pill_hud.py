@@ -40,12 +40,14 @@ class PillHUDWindow(QtWidgets.QWidget):
         on_toggle_pin: Callable[[], None],
         on_switch_mode: Callable[[str], None],
         on_pet_avatar: Callable[[], None],
+        on_scale_changed: Optional[Callable[[float], None]] = None,
     ):
         super().__init__(None)
         self._on_toggle_timer = on_toggle_timer
         self._on_toggle_pin = on_toggle_pin
         self._on_switch_mode = on_switch_mode
         self._on_pet_avatar = on_pet_avatar
+        self._on_scale_changed = on_scale_changed
 
         self.setWindowTitle("Timebloom")
         self.setWindowIcon(app_icon)
@@ -85,6 +87,8 @@ class PillHUDWindow(QtWidgets.QWidget):
         self._drag_offset = QPoint()
         self._moved_during_press = False
         self._has_positioned = False
+        self._scale = 1.0
+        self._scale_badge_until = 0.0
 
         self._anim = QtCore.QPropertyAnimation(self, b"reveal", self)
         self._anim.setDuration(160)
@@ -107,6 +111,11 @@ class PillHUDWindow(QtWidgets.QWidget):
         self._pet_timer = QtCore.QTimer(self)
         self._pet_timer.setInterval(30)
         self._pet_timer.timeout.connect(self._step_pet_anim)
+
+        self._scale_badge_timer = QtCore.QTimer(self)
+        self._scale_badge_timer.setSingleShot(True)
+        self._scale_badge_timer.setInterval(950)
+        self._scale_badge_timer.timeout.connect(self.update)
 
         # Layout rects (matching 276x72 footprint)
         self._avatar_rect = QRect(10, 12, 48, 48)
@@ -141,11 +150,45 @@ class PillHUDWindow(QtWidgets.QWidget):
             self._animate_reveal(0.0)
 
     # --- Public API ---
+    def apply_scale(self, new_scale: float, notify: bool = False, show_badge: bool = False) -> None:
+        clamped = round(max(0.75, min(1.50, float(new_scale))), 2)
+        if abs(clamped - self._scale) < 0.005 and not show_badge:
+            return
+        old_w, old_h = self.width(), self.height()
+        old_cx = self.x() + old_w / 2.0
+        old_cy = self.y() + old_h / 2.0
+
+        self._scale = clamped
+        new_w = int(round(self.HUD_W * clamped))
+        new_h = int(round(self.HUD_H * clamped))
+        self.setFixedSize(new_w, new_h)
+
+        if self._has_positioned:
+            nx = int(round(old_cx - new_w / 2.0))
+            ny = int(round(old_cy - new_h / 2.0))
+            screen = QtWidgets.QApplication.primaryScreen()
+            if screen:
+                geo = screen.availableGeometry()
+                nx = max(geo.x() + 6, min(nx, geo.x() + geo.width() - new_w - 6))
+                ny = max(geo.y() + 6, min(ny, geo.y() + geo.height() - new_h - 6))
+            self.move(nx, ny)
+
+        if show_badge:
+            self._scale_badge_until = time.monotonic() + 0.9
+            self._scale_badge_timer.start()
+        if notify and self._on_scale_changed:
+            self._on_scale_changed(self._scale)
+        self.update()
+
     def update_state(self, data: dict) -> None:
         if not isinstance(data, dict):
             return
         avatar_url = data.pop("avatarDataUrl", None)
+        saved_scale = data.pop("pillScale", None)
         self._state.update(data)
+
+        if isinstance(saved_scale, (int, float)) and abs(float(saved_scale) - self._scale) > 0.01:
+            self.apply_scale(float(saved_scale), notify=False, show_badge=False)
 
         if avatar_url and avatar_url != self._last_avatar_url:
             self._last_avatar_url = avatar_url
@@ -194,7 +237,7 @@ class PillHUDWindow(QtWidgets.QWidget):
             screen = QtWidgets.QApplication.primaryScreen()
             if screen:
                 geo = screen.availableGeometry()
-                nx = geo.x() + geo.width() - self.HUD_W - 24
+                nx = geo.x() + geo.width() - self.width() - 24
                 ny = geo.y() + 24
                 self.move(nx, ny)
             self._has_positioned = True
@@ -233,17 +276,39 @@ class PillHUDWindow(QtWidgets.QWidget):
         if not self._dragging:
             self._leave_timer.start()
 
+    def _to_logical(self, pos: QPoint) -> QPoint:
+        s = self._scale if self._scale > 0 else 1.0
+        return QPoint(int(round(pos.x() / s)), int(round(pos.y() / s)))
+
     def _hit_control(self, pos: QPoint) -> Optional[str]:
         if self._reveal < 0.35:
             return None
+        lpos = self._to_logical(pos)
         for key, rect in self._btn_rects.items():
-            if rect.contains(pos):
+            if rect.contains(lpos):
                 return key
-        if self._avatar_rect.contains(pos):
+        if self._avatar_rect.contains(lpos):
             return "avatar"
         return None
 
+    def wheelEvent(self, event: QtGui.QWheelEvent) -> None:
+        delta = event.angleDelta().y()
+        if delta == 0:
+            return
+        step = 0.05 if delta > 0 else -0.05
+        self._leave_timer.stop()
+        self._intro_timer.stop()
+        self._hovered = True
+        if self._reveal < 1.0:
+            self._animate_reveal(1.0)
+        self.apply_scale(self._scale + step, notify=True, show_badge=True)
+        event.accept()
+
     def mousePressEvent(self, event: QtGui.QMouseEvent) -> None:
+        if event.button() == Qt.MiddleButton:
+            self.apply_scale(1.0, notify=True, show_badge=True)
+            event.accept()
+            return
         if event.button() != Qt.LeftButton:
             return
         self._moved_during_press = False
@@ -334,6 +399,9 @@ class PillHUDWindow(QtWidgets.QWidget):
     def paintEvent(self, event: QtGui.QPaintEvent) -> None:
         p = QtGui.QPainter(self)
         p.setRenderHint(QtGui.QPainter.Antialiasing, False)
+        if abs(self._scale - 1.0) > 0.005:
+            p.setRenderHint(QtGui.QPainter.SmoothPixmapTransform, False)
+            p.scale(self._scale, self._scale)
 
         r = self._reveal
         st = self._state
@@ -453,6 +521,19 @@ class PillHUDWindow(QtWidgets.QWidget):
         if fill_w > 0:
             inset = 1 if r > 0.25 else 0
             p.fillRect(bar_x + inset, bar_y + inset, fill_w, max(1, bar_h - inset * 2), accent)
+
+        # Transient scale badge (e.g. "115%") while user adjusts size with mouse wheel
+        if time.monotonic() < self._scale_badge_until:
+            pct_str = f"{int(round(self._scale * 100))}%"
+            badge_rect = QRect(12, 54, 42, 13)
+            p.fillRect(badge_rect, QtGui.QColor(14, 18, 24, 215))
+            p.setPen(QtGui.QPen(accent, 1))
+            p.drawRect(badge_rect.adjusted(0, 0, -1, -1))
+            bf = QtGui.QFont("Cascadia Mono", 7)
+            bf.setBold(True)
+            p.setFont(bf)
+            p.setPen(QtGui.QColor("#f4efe2"))
+            p.drawText(badge_rect, Qt.AlignCenter, pct_str)
 
         p.end()
 

@@ -70,6 +70,9 @@ class GardenWindow(QtWidgets.QMainWindow):
             on_toggle_pin=self._toggle_pin_from_tray,
             on_switch_mode=self._switch_mode_from_tray,
             on_pet_avatar=lambda: self.bridge.trayAction.emit(json.dumps({"type": "pet-companion"})),
+            on_scale_changed=lambda sc: self.bridge.trayAction.emit(
+                json.dumps({"type": "pill-scale-changed", "value": sc})
+            ),
         )
         self.setWindowTitle(APP_WINDOW_TITLE)
         self.setWindowIcon(self.app_icon)

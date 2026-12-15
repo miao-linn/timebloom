@@ -206,6 +206,7 @@
       dailyGoalMin: 60,
       autoBreak: false,
       showQuotes: true,
+      pillScale: 1.0,
       exp: 0,
       cycleConfig: {
         focusMin: 25,
@@ -954,6 +955,7 @@
       textMain: cs.getPropertyValue('--text-main').trim() || '#f4efe2',
       textSub: cs.getPropertyValue('--text-sub').trim() || '#a9baa9',
       btnText: cs.getPropertyValue('--btn-text').trim() || '#132114',
+      pillScale: Number(saveData.pillScale) || 1.0,
       ...(avatarDataUrl ? { avatarDataUrl } : {}),
     });
   }
@@ -1945,6 +1947,10 @@
         }
       } else if (action.type === 'toggle-timer') {
         startOrPauseTimer();
+      } else if (action.type === 'pill-scale-changed') {
+        const sc = Math.max(0.75, Math.min(1.5, Number(action.value) || 1.0));
+        saveData.pillScale = Math.round(sc * 100) / 100;
+        persist();
       } else if (action.type === 'pet-companion') {
         const comp = getActiveCompanion();
         if (comp.id !== 'none') {
