@@ -56,13 +56,15 @@ Turn every focused session into a blooming pixel plant — accompanied by 12 ani
 
 ## 🚀 Quick Start
 
-### Prerequisites
+### Option 1: Download Portable `.exe` (Recommended — No Python Required)
 
-- **Windows 10 / 11**
-- **Python 3.10+** with `PyQt5` and `PyQtWebEngine`
-- [`uv`](https://docs.astral.sh/uv/) (recommended) or `pip`
+1. Go to [**Releases**](../../releases/latest) and download the latest `Timebloom-v*-win64.zip`.
+2. Extract the archive to any folder (keep the accompanying `_internal` directory intact) and double-click **`Timebloom.exe`** to launch instantly.
+3. Open **⚙️ Settings** inside the app to create a Desktop shortcut or enable **Launch at Startup** in one click.
 
-### Run with `uv`
+### Option 2: Run from Source (Developers)
+
+**Prerequisites**: Windows 10 / 11 · Python 3.10+ (`PyQt5` & `PyQtWebEngine`) · [`uv`](https://docs.astral.sh/uv/) recommended
 
 ```powershell
 # Clone the repository
@@ -73,7 +75,7 @@ cd timebloom
 uv venv
 uv pip install -e .
 
-# Launch Timebloom
+# Launch Timebloom (or use `uv run timebloom-gui` for window-only launch)
 uv run timebloom
 ```
 
@@ -84,19 +86,13 @@ uv run timebloom
 > uv run --no-sync timebloom
 > ```
 
-### Silent Launch (No Console Window)
-
-```powershell
-uv run timebloom-gui
-```
-
 ### Build Standalone Windows `.exe`
 
 ```powershell
 .\packaging\build_exe.ps1
 ```
 
-Produces a self-contained portable bundle at `dist\Timebloom\Timebloom.exe` with embedded icon and Windows version metadata (no Python installation required to run).
+Produces a trimmed, self-contained portable bundle at `dist\Timebloom\Timebloom.exe` with embedded pixel icon and Windows version metadata.
 
 ---
 

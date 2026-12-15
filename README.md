@@ -56,13 +56,15 @@
 
 ## 🚀 快速开始
 
-### 环境要求
+### 方式一：直接下载即用（推荐，无需 Python）
 
-- **Windows 10 / 11**
-- **Python 3.10+**（含 `PyQt5` 与 `PyQtWebEngine`）
-- 推荐使用 [`uv`](https://docs.astral.sh/uv/)（或 `pip`）
+1. 前往本仓库右侧的 [**Releases**](../../releases/latest) 页面，下载最新版的 `Timebloom-v*-win64.zip`。
+2. 将压缩包解压到任意文件夹（注意保留同级 `_internal` 目录），双击 **`Timebloom.exe`** 即可秒开使用。
+3. 可在应用右上角 **⚙️ 设置** 中一键创建桌面快捷方式或开启开机自启动。
 
-### 使用 `uv` 运行
+### 方式二：从源码运行（开发者）
+
+**环境要求**：Windows 10 / 11 · Python 3.10+（含 `PyQt5` 与 `PyQtWebEngine`）· 推荐使用 [`uv`](https://docs.astral.sh/uv/)
 
 ```powershell
 # 克隆仓库
@@ -73,7 +75,7 @@ cd timebloom
 uv venv
 uv pip install -e .
 
-# 启动拾光花开
+# 启动拾光花开（无黑框静默启动可用 uv run timebloom-gui）
 uv run timebloom
 ```
 
@@ -84,19 +86,13 @@ uv run timebloom
 > uv run --no-sync timebloom
 > ```
 
-### 静默启动（无黑框）
-
-```powershell
-uv run timebloom-gui
-```
-
-### 打包为免环境 Windows `.exe`
+### 自行打包 Windows 便携版 `.exe`
 
 ```powershell
 .\packaging\build_exe.ps1
 ```
 
-构建完成后在 `dist\Timebloom\Timebloom.exe` 生成便携版程序（自带小花盆图标与版本信息，无需 Python 环境即可直接运行）。
+构建完成后在 `dist\Timebloom\Timebloom.exe` 生成已裁剪精简的便携版程序（自带小花盆图标与版本信息）。
 
 ---
 
