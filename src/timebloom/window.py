@@ -228,7 +228,7 @@ class GardenWindow(QtWidgets.QMainWindow):
         target = mode if mode in ("normal", "mini", "pill") else "normal"
         if target == self.window_mode:
             if target == "pill" and not self.pill_hud.isVisible():
-                self.pill_hud.show_hud(anchor_pos=self.pos(), pinned=self.always_on_top)
+                self.pill_hud.show_hud(pinned=self.always_on_top)
             return
 
         prev_mode = self.window_mode
@@ -241,10 +241,9 @@ class GardenWindow(QtWidgets.QMainWindow):
         self.mini_mode = target == "mini"
 
         if target == "pill":
-            # Hide WebEngine main window (0% GPU sleep) and surface per-pixel translucent Pill HUD
-            anchor = self.pos()
+            # Hide WebEngine main window (0% GPU sleep) and dock translucent Pill HUD at top-right
             self.hide()
-            self.pill_hud.show_hud(anchor_pos=anchor, pinned=self.always_on_top)
+            self.pill_hud.show_hud(pinned=self.always_on_top)
         elif target == "mini":
             self.pill_hud.hide()
             self.setMinimumSize(MINI_MIN_W, MINI_MIN_H)

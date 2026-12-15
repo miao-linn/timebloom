@@ -14,8 +14,10 @@ Hover state (mouse over timer):
 from __future__ import annotations
 
 import base64
+import ctypes
 import math
 import random
+import sys
 import time
 from typing import Callable, Optional
 
@@ -47,7 +49,7 @@ class PillHUDWindow(QtWidgets.QWidget):
 
         self.setWindowTitle("Timebloom")
         self.setWindowIcon(app_icon)
-        self.setWindowFlags(Qt.FramelessWindowHint | Qt.Window)
+        self.setWindowFlags(Qt.FramelessWindowHint | Qt.Window | Qt.WindowMinimizeButtonHint)
         self.setAttribute(Qt.WA_TranslucentBackground, True)
         self.setAttribute(Qt.WA_DeleteOnClose, False)
         self.setMouseTracking(True)
@@ -92,6 +94,12 @@ class PillHUDWindow(QtWidgets.QWidget):
         self._leave_timer.setSingleShot(True)
         self._leave_timer.setInterval(150)
         self._leave_timer.timeout.connect(self._collapse_to_idle)
+
+        # Brief arrival spotlight timer so user immediately spots Pill HUD before it fades to digits-only
+        self._intro_timer = QtCore.QTimer(self)
+        self._intro_timer.setSingleShot(True)
+        self._intro_timer.setInterval(1600)
+        self._intro_timer.timeout.connect(self._collapse_to_idle)
 
         # Lightweight on-demand pet bounce + pixel heart/sparkle animation (0% CPU when idle)
         self._pet_start_ts = 0.0
@@ -157,31 +165,52 @@ class PillHUDWindow(QtWidgets.QWidget):
         if handle is not None:
             handle.setFlag(Qt.WindowStaysOnTopHint, bool(pinned))
         if self.isVisible():
+            self._ensure_taskbar_minbox()
             set_win32_topmost(int(self.winId()), bool(pinned))
         self.update()
 
-    def show_hud(self, anchor_pos: Optional[QPoint] = None, pinned: bool = False) -> None:
+    def _ensure_taskbar_minbox(self) -> None:
+        """Ensure WS_MINIMIZEBOX is present so clicking taskbar icon minimizes/restores the Pill HUD."""
+        if sys.platform != "win32":
+            return
+        try:
+            u32 = ctypes.windll.user32
+            hwnd = int(self.winId())
+            GWL_STYLE = -16
+            WS_MINIMIZEBOX = 0x00020000
+            st = u32.GetWindowLongW(hwnd, GWL_STYLE)
+            if not (st & WS_MINIMIZEBOX):
+                u32.SetWindowLongW(hwnd, GWL_STYLE, st | WS_MINIMIZEBOX)
+        except Exception:
+            pass
+
+    def showEvent(self, event: QtGui.QShowEvent) -> None:
+        super().showEvent(event)
+        self._ensure_taskbar_minbox()
+
+    def show_hud(self, pinned: bool = False) -> None:
         self._state["pinned"] = bool(pinned)
         if not self._has_positioned:
             screen = QtWidgets.QApplication.primaryScreen()
             if screen:
                 geo = screen.availableGeometry()
-                if anchor_pos is not None:
-                    nx = max(geo.x() + 12, min(anchor_pos.x(), geo.x() + geo.width() - self.HUD_W - 16))
-                    ny = max(geo.y() + 12, min(anchor_pos.y(), geo.y() + geo.height() - self.HUD_H - 16))
-                else:
-                    nx = geo.x() + geo.width() - self.HUD_W - 28
-                    ny = geo.y() + 28
+                nx = geo.x() + geo.width() - self.HUD_W - 24
+                ny = geo.y() + 24
                 self.move(nx, ny)
             self._has_positioned = True
 
-        self._reveal = 0.0
+        # Start briefly revealed at top-right corner so user immediately sees it, then fade to digits-only
+        self._leave_timer.stop()
+        self._intro_timer.stop()
+        self._reveal = 1.0
         self._hovered = False
         self._hover_btn = None
         self.show()
+        self._ensure_taskbar_minbox()
         self.apply_pin(pinned)
         self.raise_()
         self.update()
+        self._intro_timer.start()
 
     def bring_to_front(self) -> None:
         if self.isMinimized():
@@ -195,6 +224,7 @@ class PillHUDWindow(QtWidgets.QWidget):
     def enterEvent(self, event: QtCore.QEvent) -> None:
         super().enterEvent(event)
         self._leave_timer.stop()
+        self._intro_timer.stop()
         self._hovered = True
         self._animate_reveal(1.0)
 
