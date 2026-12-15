@@ -118,6 +118,9 @@
     setBgColor(hexColor) {
       if (qtBridge && qtBridge.setBgColor) qtBridge.setBgColor(hexColor);
     },
+    setPillHover(hovered) {
+      if (qtBridge && qtBridge.setPillHover) qtBridge.setPillHover(Boolean(hovered));
+    },
     getAutoStart() {
       return new Promise((resolve) => {
         if (qtBridge && qtBridge.getAutoStart) {
@@ -1784,10 +1787,14 @@
       setAppWindowMode(windowState.windowMode === 'pill' ? 'normal' : 'pill');
     });
 
-    // Pill Widget drag & controls
+    // Pill Widget drag, hover-to-solid translucency & controls
+    const pillWidgetEl = $('pill-widget');
+    pillWidgetEl.addEventListener('mouseenter', () => hostAPI.setPillHover(true));
+    pillWidgetEl.addEventListener('mouseleave', () => hostAPI.setPillHover(false));
+
     let pillPress = null;
     let lastPillClick = { time: 0, x: 0, y: 0 };
-    $('pill-widget').addEventListener('mousedown', (e) => {
+    pillWidgetEl.addEventListener('mousedown', (e) => {
       if (e.button !== 0) return;
       if (e.target.closest('button')) return;
       const now = Date.now();

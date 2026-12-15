@@ -131,3 +131,7 @@ class GardenBridge(QtCore.QObject):
     @pyqtSlot(str)
     def setBgColor(self, hex_color: str) -> None:
         self._window.apply_bg_color(hex_color)
+
+    @pyqtSlot(bool)
+    def setPillHover(self, hovered: bool) -> None:
+        self._window.set_pill_hover(bool(hovered))

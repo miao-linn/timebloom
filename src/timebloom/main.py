@@ -1,5 +1,6 @@
 """Application entry point for Timebloom (拾光花开)."""
 
+import os
 import sys
 import time
 
@@ -43,6 +44,12 @@ def main() -> None:
                 break
             time.sleep(0.12)
         sys.exit(0)
+
+    # Trim Chromium background disk/JS cache overhead for our 100% offline local app
+    os.environ.setdefault(
+        "QTWEBENGINE_CHROMIUM_FLAGS",
+        "--disable-gpu-shader-disk-cache --js-flags=--max-old-space-size=96",
+    )
 
     QtCore.QCoreApplication.setAttribute(Qt.AA_EnableHighDpiScaling, True)
     QtCore.QCoreApplication.setAttribute(Qt.AA_UseHighDpiPixmaps, True)

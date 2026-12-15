@@ -6,7 +6,12 @@ import sys
 from PyQt5 import QtCore, QtGui, QtWidgets
 from PyQt5.QtCore import Qt, QUrl
 from PyQt5.QtWebChannel import QWebChannel
-from PyQt5.QtWebEngineWidgets import QWebEnginePage, QWebEngineSettings, QWebEngineView
+from PyQt5.QtWebEngineWidgets import (
+    QWebEnginePage,
+    QWebEngineProfile,
+    QWebEngineSettings,
+    QWebEngineView,
+)
 
 from .bridge import GardenBridge
 from .config import (
@@ -55,6 +60,9 @@ class GardenWindow(QtWidgets.QMainWindow):
         self.lang = "zh"
         self.normal_geometry = None
         self._force_quitting = False
+        self._opacity_anim = QtCore.QPropertyAnimation(self, b"windowOpacity", self)
+        self._opacity_anim.setDuration(140)
+        self._opacity_anim.setEasingCurve(QtCore.QEasingCurve.OutCubic)
 
         self.ico_path = ensure_icon_assets()
         self.app_icon = create_pixel_sprout_icon()
@@ -68,7 +76,12 @@ class GardenWindow(QtWidgets.QMainWindow):
         enable_native_dwm_frameless(int(self.winId()))
         apply_win32_taskbar_icon(int(self.winId()), self.ico_path)
 
-        # WebEngine setup
+        # WebEngine setup (disable unused browser HTTP/cookie caches for offline app)
+        profile = QWebEngineProfile.defaultProfile()
+        profile.setHttpCacheType(QWebEngineProfile.NoCache)
+        profile.setHttpCacheMaximumSize(0)
+        profile.setPersistentCookiesPolicy(QWebEngineProfile.NoPersistentCookies)
+
         self.view = QWebEngineView(self)
         self.page = QuietWebPage(self.view)
         self.view.setPage(self.page)
@@ -244,8 +257,27 @@ class GardenWindow(QtWidgets.QMainWindow):
 
         if self.always_on_top:
             set_win32_topmost(int(self.winId()), True)
+        self._animate_opacity(0.68 if target == "pill" else 1.0)
         self._rebuild_tray_menu()
         self._emit_maximize_state()
+
+    def _animate_opacity(self, target_opacity: float) -> None:
+        self._opacity_anim.stop()
+        self._opacity_anim.setStartValue(self.windowOpacity())
+        self._opacity_anim.setEndValue(float(target_opacity))
+        self._opacity_anim.start()
+
+    def set_pill_hover(self, hovered: bool) -> None:
+        if self.window_mode != "pill":
+            if self.windowOpacity() < 0.99:
+                self._animate_opacity(1.0)
+            return
+        self._animate_opacity(0.96 if hovered else 0.68)
+
+    def leaveEvent(self, event: QtCore.QEvent) -> None:
+        super().leaveEvent(event)
+        if self.window_mode == "pill":
+            self._animate_opacity(0.68)
 
     def apply_mini_mode(self, flag: bool) -> None:
         self.apply_window_mode("mini" if flag else "normal")

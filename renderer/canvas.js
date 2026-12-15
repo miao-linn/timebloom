@@ -360,7 +360,9 @@
       this.cameoCooldown = 45;
       this._resizing = false;
       this._visible = true;
-      this._frameCounter = 0;
+      this._lastRafTime = 0;
+      this._lastDrawTime = 0;
+      this._accum = 0;
 
       // Particle pools
       this.raindrops = [];
@@ -511,11 +513,30 @@
 
     start() {
       if (this.rafId || !this._visible) return;
-      const loop = () => {
-        this._frameCounter++;
-        if (!this._resizing || this._frameCounter % 3 === 0) {
-          this.time += this._resizing ? 3 / 60 : 1 / 60;
-          this.stepParticles();
+      this._lastRafTime = 0;
+      this._lastDrawTime = 0;
+      this._accum = 0;
+      const loop = (now) => {
+        if (!this._lastRafTime) {
+          this._lastRafTime = now;
+          this._lastDrawTime = now;
+        }
+        const dt = Math.min(0.1, Math.max(0, (now - this._lastRafTime) / 1000));
+        this._lastRafTime = now;
+
+        // Keep physics/particles at exact 60Hz feel, while throttling GPU canvas draw to 24fps (15fps while resizing)
+        const drawIntervalMs = this._resizing ? 66 : 41.6;
+        if (now - this._lastDrawTime >= drawIntervalMs) {
+          this._accum += (now - this._lastDrawTime) / 1000;
+          this._lastDrawTime = now;
+          let steps = 0;
+          while (this._accum >= 1 / 60 && steps < 4) {
+            this.time += 1 / 60;
+            this.stepParticles();
+            this._accum -= 1 / 60;
+            steps++;
+          }
+          if (this._accum > 0.1) this._accum = 0;
           this.draw();
           if (this.pillCanvas && this.state.pillMode) {
             this.drawPillAvatar();
