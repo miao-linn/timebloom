@@ -168,6 +168,21 @@
         }
       });
     },
+    openPath(kind) {
+      return new Promise((resolve) => {
+        if (qtBridge && qtBridge.openPath) {
+          qtBridge.openPath(String(kind || 'app'), (raw) => {
+            try {
+              resolve(JSON.parse(raw));
+            } catch (_) {
+              resolve({ ok: false });
+            }
+          });
+        } else {
+          resolve({ ok: false });
+        }
+      });
+    },
     onTrayAction(fn) {
       trayListeners.push(fn);
     },
@@ -2470,6 +2485,18 @@
       } else {
         showToast(t('toastFail', { err: (res && res.error) || '' }));
       }
+    });
+
+    $('btn-open-app-dir').addEventListener('click', async () => {
+      const res = await hostAPI.openPath('app');
+      if (res && res.ok) showToast(t('toastOpenAppDir'));
+      else showToast(t('toastFail', { err: (res && res.error) || '' }));
+    });
+
+    $('btn-open-data-dir').addEventListener('click', async () => {
+      const res = await hostAPI.openPath('data');
+      if (res && res.ok) showToast(t('toastOpenDataDir'));
+      else showToast(t('toastFail', { err: (res && res.error) || '' }));
     });
 
     $('btn-reset-garden').addEventListener('click', () => {

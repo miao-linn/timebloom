@@ -7,10 +7,11 @@ from typing import TYPE_CHECKING
 from PyQt5 import QtCore
 from PyQt5.QtCore import Qt, pyqtSignal, pyqtSlot
 
-from .config import load_garden_data, save_garden_data
+from .config import PROJECT_ROOT, get_data_path, load_garden_data, save_garden_data
 from .win32_utils import (
     create_desktop_shortcut,
     get_autostart_state,
+    open_in_explorer,
     release_mouse_capture,
     set_autostart_state,
     start_win32_edge_resize,
@@ -123,6 +124,13 @@ class GardenBridge(QtCore.QObject):
     @pyqtSlot(result=str)
     def createDesktopShortcut(self) -> str:
         return json.dumps(create_desktop_shortcut(self._window.ico_path))
+
+    @pyqtSlot(str, result=str)
+    def openPath(self, kind: str) -> str:
+        if kind == "data":
+            data_file = get_data_path()
+            return json.dumps(open_in_explorer(data_file, select_file=data_file.exists()))
+        return json.dumps(open_in_explorer(PROJECT_ROOT, select_file=False))
 
     @pyqtSlot(str)
     def setLanguage(self, lang: str) -> None:

@@ -2,6 +2,7 @@
 
 import ctypes
 from ctypes import wintypes
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -417,5 +418,22 @@ def create_desktop_shortcut(ico_path: Path) -> dict:
         if res.returncode == 0:
             return {"ok": True, "path": res.stdout.strip()}
         return {"ok": False, "error": (res.stderr or "创建快捷方式失败").strip()}
+    except Exception as err:
+        return {"ok": False, "error": str(err)}
+
+
+def open_in_explorer(target: Path, select_file: bool = False) -> dict:
+    """Open a directory or highlight a file in Windows File Explorer."""
+    try:
+        resolved = target.resolve()
+        if sys.platform == "win32":
+            if select_file and resolved.is_file():
+                subprocess.Popen(["explorer", f"/select,{resolved}"])
+            else:
+                folder = resolved if resolved.is_dir() else resolved.parent
+                folder.mkdir(parents=True, exist_ok=True)
+                os.startfile(str(folder))
+            return {"ok": True, "path": str(resolved)}
+        return {"ok": False, "error": "仅支持 Windows 系统"}
     except Exception as err:
         return {"ok": False, "error": str(err)}
