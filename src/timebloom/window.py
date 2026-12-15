@@ -207,6 +207,13 @@ class GardenWindow(QtWidgets.QMainWindow):
 
     def apply_pin(self, flag: bool) -> None:
         self.always_on_top = bool(flag)
+        if self.window_mode == "pill" or not self.isVisible():
+            # Main window is hidden (e.g. in Pill mode or tray): never touch its Win32 HWND here;
+            # showEvent() will sync its topmost state cleanly once it becomes visible again.
+            self.pill_hud.apply_pin(self.always_on_top)
+            self._rebuild_tray_menu()
+            return
+
         handle = self.windowHandle()
         if handle is not None:
             handle.setFlag(Qt.WindowStaysOnTopHint, self.always_on_top)
@@ -321,9 +328,11 @@ class GardenWindow(QtWidgets.QMainWindow):
     def showEvent(self, event: QtGui.QShowEvent) -> None:
         super().showEvent(event)
         hwnd = int(self.winId())
+        handle = self.windowHandle()
+        if handle is not None:
+            handle.setFlag(Qt.WindowStaysOnTopHint, self.always_on_top)
         enable_native_dwm_frameless(hwnd)
-        if self.always_on_top:
-            set_win32_topmost(hwnd, True)
+        set_win32_topmost(hwnd, self.always_on_top)
         self._emit_visibility(not self.isMinimized())
 
     def hideEvent(self, event: QtGui.QHideEvent) -> None:

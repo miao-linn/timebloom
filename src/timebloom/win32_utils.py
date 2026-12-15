@@ -104,16 +104,16 @@ def set_win32_topmost(hwnd: int, topmost: bool) -> bool:
         HWND_NOTOPMOST = wintypes.HWND(-2)
         SWP_NOMOVE = 0x0002
         SWP_NOSIZE = 0x0001
-        SWP_SHOWWINDOW = 0x0040
         SWP_NOACTIVATE = 0x0010
 
         hw = wintypes.HWND(hwnd)
+        # Never pass SWP_SHOWWINDOW — modifying Z-order must not surface a hidden window
         if topmost:
-            ok = bool(fn(hw, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW))
+            ok = bool(fn(hw, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE))
         else:
             ok = bool(fn(hw, HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE))
-            # Keep window cleanly in front of other normal windows right after unpinning
-            fn(hw, HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE)
+            if user32.IsWindowVisible(hw):
+                fn(hw, HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE)
 
         if not ok:
             return False
