@@ -130,12 +130,13 @@ timebloom/
 │       ├── window.py           # 原生 DWM 无边框窗口与双语系统托盘
 │       └── main.py             # 应用入口、单实例锁与初始化流程
 ├── packaging/
-│   ├── timebloom.spec          # PyInstaller 打包与精简裁剪配置
-│   ├── version_info.txt        # Windows PE 版本元数据
-│   ├── timebloom.iss           # Inno Setup 双语单文件安装包脚本
+│   ├── timebloom.spec          # PyInstaller 打包与 Qt5 瘦身裁剪配置
+│   ├── version_info.txt        # Windows PE 版本与进程名元数据
+│   ├── timebloom.iss           # Inno Setup 6 双语单文件安装包脚本
 │   ├── ChineseSimplified.isl   # 安装向导简体中文语言包
 │   ├── build_exe.ps1           # 一键构建便携版 Timebloom.exe 脚本
 │   └── build_installer.ps1     # 一键编译双语 Setup.exe 安装包脚本
+├── docs/                       # README 高清界面预览截图
 └── renderer/
     ├── index.html              # 主界面布局、弹窗与 i18n 标记
     ├── styles.css              # 12 套原创主题、3 种窗口形态与像素风样式
