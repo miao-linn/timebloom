@@ -130,9 +130,12 @@ timebloom/
 │       ├── window.py           # Native DWM frameless window & bilingual tray
 │       └── main.py             # Application bootstrap & single-instance guard
 ├── packaging/
-│   ├── timebloom.spec          # PyInstaller bundle spec
+│   ├── timebloom.spec          # PyInstaller trimmed bundle spec
 │   ├── version_info.txt        # Windows PE version metadata
-│   └── build_exe.ps1           # One-click Timebloom.exe build script
+│   ├── timebloom.iss           # Inno Setup bilingual installer script
+│   ├── ChineseSimplified.isl   # Simplified Chinese installer localization
+│   ├── build_exe.ps1           # One-click portable Timebloom.exe script
+│   └── build_installer.ps1     # One-click bilingual Setup.exe build script
 └── renderer/
     ├── index.html              # App layout, modals & i18n hooks
     ├── styles.css              # 12 original themes, 3 window modes & pixel UI
