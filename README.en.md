@@ -45,8 +45,8 @@ Turn every focused session into a blooming pixel plant — accompanied by 12 ani
   - **🔁 Focus–Break Cycle Mode**: Configure custom `Focus X min → Break Y min × N rounds` loops with automatic transitions.
 
 - **🖥️ Native Desktop Experience (3 Window Modes)**
-  - **Full Window** (`960×656`), **Mini Pot Widget** (`280×372`), and **Compact Pill Bar** (`274×70`) showing live countdown + animated companion avatar.
-  - Frameless native window with 8-edge resize, double-click titlebar maximize/restore, flicker-free Always-on-Top, System Tray integration, optional **Start with Windows**, and one-click Desktop shortcut creation.
+  - **Full Window** (`960×656`), **Mini Pot Widget** (`280×372`), and **Translucent Floating Pill HUD** (background-free & click-through around the outlined countdown + thin progress line while idle; smoothly reveals the full themed companion card on hover, with **75%–150% scroll-wheel scaling** and middle-click reset).
+  - Native Win32 DWM frameless window: smooth Windows minimize/maximize/restore animations, 8-edge resize, Aero Snap, double-click titlebar maximize/restore, single-instance guard, Always-on-Top, background GPU-sleep in tray/pill mode, optional **Start with Windows**, and one-click Desktop shortcut creation.
 
 - **🎨 12 Original Themes & Live Bilingual UI**
   - **5 Light Themes** & **7 Dark Themes** (including soft gradient palettes).
@@ -92,6 +92,14 @@ Double-click [`start.bat`](start.bat) or run:
 uv run timebloom-gui
 ```
 
+### Build Standalone Windows `.exe`
+
+```powershell
+.\packaging\build_exe.ps1
+```
+
+Produces a self-contained portable bundle at `dist\Timebloom\Timebloom.exe` with embedded icon and Windows version metadata (no Python installation required to run).
+
 ---
 
 ## ⌨️ Keyboard Shortcuts
@@ -122,8 +130,13 @@ timebloom/
 │       ├── icons.py            # Procedural pixel-art .ico & logo.png generator
 │       ├── win32_utils.py      # Win32 resize, topmost, autostart & .lnk shortcut
 │       ├── bridge.py           # QWebChannel Python ↔ JS bridge
-│       ├── window.py           # Frameless PyQtWebEngine window & bilingual tray
-│       └── main.py             # Application bootstrap & single-entry runner
+│       ├── pill_hud.py         # Per-pixel translucent Pill HUD (hover-reveal & wheel zoom)
+│       ├── window.py           # Native DWM frameless window & bilingual tray
+│       └── main.py             # Application bootstrap & single-instance guard
+├── packaging/
+│   ├── timebloom.spec          # PyInstaller bundle spec
+│   ├── version_info.txt        # Windows PE version metadata
+│   └── build_exe.ps1           # One-click Timebloom.exe build script
 └── renderer/
     ├── index.html              # App layout, modals & i18n hooks
     ├── styles.css              # 12 original themes, 3 window modes & pixel UI
