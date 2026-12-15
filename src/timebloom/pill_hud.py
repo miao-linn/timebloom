@@ -14,6 +14,9 @@ Hover state (mouse over timer):
 from __future__ import annotations
 
 import base64
+import math
+import random
+import time
 from typing import Callable, Optional
 
 from PyQt5 import QtCore, QtGui, QtWidgets
@@ -89,6 +92,13 @@ class PillHUDWindow(QtWidgets.QWidget):
         self._leave_timer.setSingleShot(True)
         self._leave_timer.setInterval(150)
         self._leave_timer.timeout.connect(self._collapse_to_idle)
+
+        # Lightweight on-demand pet bounce + pixel heart/sparkle animation (0% CPU when idle)
+        self._pet_start_ts = 0.0
+        self._pet_particles = []
+        self._pet_timer = QtCore.QTimer(self)
+        self._pet_timer.setInterval(30)
+        self._pet_timer.timeout.connect(self._step_pet_anim)
 
         # Layout rects (matching 276x72 footprint)
         self._avatar_rect = QRect(10, 12, 48, 48)
@@ -245,7 +255,42 @@ class PillHUDWindow(QtWidgets.QWidget):
         elif hit == "expand":
             self._on_switch_mode("normal")
         elif hit == "avatar":
+            self._trigger_pet_anim()
             self._on_pet_avatar()
+
+    def _trigger_pet_anim(self) -> None:
+        self._pet_start_ts = time.monotonic()
+        self._pet_particles = []
+        colors = ["#ff7b9c", "#ff9eb8", "#ffe066", "#8be9fd"]
+        for i in range(6):
+            self._pet_particles.append(
+                {
+                    "x": self._avatar_rect.center().x() + random.uniform(-13, 13),
+                    "y": self._avatar_rect.top() + random.uniform(6, 20),
+                    "vx": random.uniform(-0.35, 0.35),
+                    "vy": random.uniform(-1.15, -0.55),
+                    "life": 1.0,
+                    "color": colors[i % len(colors)],
+                    "heart": i % 2 == 0,
+                }
+            )
+        if not self._pet_timer.isActive():
+            self._pet_timer.start()
+        self.update()
+
+    def _step_pet_anim(self) -> None:
+        elapsed = time.monotonic() - self._pet_start_ts
+        alive = []
+        for pt in self._pet_particles:
+            pt["x"] += pt["vx"]
+            pt["y"] += pt["vy"]
+            pt["life"] -= 0.045
+            if pt["life"] > 0:
+                alive.append(pt)
+        self._pet_particles = alive
+        if elapsed >= 0.82 and not self._pet_particles:
+            self._pet_timer.stop()
+        self.update()
 
     def mouseDoubleClickEvent(self, event: QtGui.QMouseEvent) -> None:
         if event.button() == Qt.LeftButton and self._hit_control(event.pos()) is None:
@@ -296,9 +341,31 @@ class PillHUDWindow(QtWidgets.QWidget):
             p.drawRect(av.adjusted(1, 1, -1, -1))
             if self._avatar_pm is not None and not self._avatar_pm.isNull():
                 scaled = self._avatar_pm.scaled(42, 42, Qt.KeepAspectRatio, Qt.FastTransformation)
+                bounce_y = 0
+                if self._pet_start_ts > 0:
+                    el = time.monotonic() - self._pet_start_ts
+                    if 0.0 <= el < 0.78:
+                        bounce_y = int(round(abs(math.sin((el / 0.78) * math.pi * 3)) * -5))
                 px = av.x() + (av.width() - scaled.width()) // 2
-                py = av.y() + (av.height() - scaled.height()) // 2
+                py = av.y() + (av.height() - scaled.height()) // 2 + bounce_y
+                p.save()
+                p.setClipRect(av.adjusted(2, 2, -2, -2))
                 p.drawPixmap(px, py, scaled)
+                p.restore()
+
+            # Floating pixel hearts / sparkles when companion avatar is petted
+            for pt in self._pet_particles:
+                col = QtGui.QColor(pt["color"])
+                col.setAlphaF(max(0.0, min(1.0, pt["life"])))
+                sx = int(round(pt["x"]))
+                sy = int(round(pt["y"]))
+                if pt["heart"]:
+                    p.fillRect(sx - 2, sy, 2, 2, col)
+                    p.fillRect(sx + 1, sy, 2, 2, col)
+                    p.fillRect(sx - 1, sy + 1, 3, 2, col)
+                    p.fillRect(sx, sy + 3, 1, 1, col)
+                else:
+                    p.fillRect(sx, sy, 2, 2, col)
 
             # Mode tag right beside timer
             tag_txt = str(st.get("tag") or "")
