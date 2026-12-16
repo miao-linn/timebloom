@@ -293,6 +293,7 @@
     withered: false,
     waterBoostUsedSec: 0,
     tickHandle: null,
+    autoBreakTimeout: null,
   };
 
   // Focus-Break Cycle Runner State
@@ -514,11 +515,29 @@
   }
 
   // --- Timer Logic ---
-  function selectPreset(mode, seconds, keepCycle = false) {
+  function cancelAutoBreak() {
+    if (timer.autoBreakTimeout) {
+      clearTimeout(timer.autoBreakTimeout);
+      timer.autoBreakTimeout = null;
+    }
+  }
+
+  function enterAutoBreakNow(keepBanner = true) {
+    cancelAutoBreak();
+    document.querySelectorAll('#preset-chips .chip').forEach((c) => c.classList.remove('active'));
+    const shortBreakChip = document.querySelector('#preset-chips [data-mode="break"][data-sec="300"]');
+    if (shortBreakChip) shortBreakChip.classList.add('active');
+    selectPreset('break', 300, false, keepBanner);
+    startOrPauseTimer();
+    showToast(t('toastAutoBreakStarted'));
+  }
+
+  function selectPreset(mode, seconds, keepCycle = false, keepBanner = false) {
     if (timer.running) {
       showToast(t('toastPauseFirst'));
       return;
     }
+    cancelAutoBreak();
     if (!keepCycle && cycle.active) {
       stopCycle(true);
     }
@@ -533,12 +552,15 @@
       seconds < MIN_FORMAL_FOCUS_SEC
         ? window.PixelPlants.TRIAL_PLANT
         : window.PixelPlants.rollPlantSpecies(seconds / 60);
-    $('harvest-banner').classList.remove('show');
+    if (!keepBanner) {
+      $('harvest-banner').classList.remove('show');
+    }
     updateTimerUI();
     syncStage();
   }
 
   function startOrPauseTimer() {
+    cancelAutoBreak();
     if (timer.running) {
       timer.remainingSec = Math.max(0, (timer.endTimestamp - Date.now()) / 1000);
       timer.running = false;
@@ -611,7 +633,10 @@
         stageRenderer.spawnBurst('sparkle', 24);
         speakCompanion('bloom');
 
-        $('harvest-text').innerHTML = t('harvestTrialHtml', { name: escapeHtml(I18n.plantName(trialPlant)) });
+        $('harvest-text').innerHTML = t('harvestTrialHtml', {
+          name: escapeHtml(I18n.plantName(trialPlant)),
+          breakHint: saveData.autoBreak && !cycle.active ? t('harvestBreakHint') : '',
+        });
         $('harvest-banner').classList.add('show');
 
         const nTrial = I18n.pickNotify('notifyTrialPool');
@@ -678,7 +703,7 @@
           newTag: isNewSpecies ? t('harvestNewTag') : '',
           goalTag: justHitGoal ? t('harvestGoalTag') : '',
           exp: gainedExp,
-          breakHint: saveData.autoBreak ? t('harvestBreakHint') : '',
+          breakHint: saveData.autoBreak && !cycle.active ? t('harvestBreakHint') : '',
         });
         $('harvest-banner').classList.add('show');
 
@@ -715,6 +740,14 @@
         } else {
           transitionToBreak();
         }
+      } else if (saveData.autoBreak) {
+        cancelAutoBreak();
+        timer.autoBreakTimeout = setTimeout(() => {
+          timer.autoBreakTimeout = null;
+          if (!timer.running && !cycle.active && saveData.autoBreak) {
+            enterAutoBreakNow(true);
+          }
+        }, 2400);
       }
     } else {
       timer.hasStarted = false;
@@ -768,6 +801,7 @@
   }
 
   function resetTimer() {
+    cancelAutoBreak();
     if (timer.running && timer.mode === 'focus' && timer.hasStarted) {
       $('confirm-modal').classList.add('open');
       return;
@@ -918,7 +952,7 @@
   }
 
   let lastPillAvatarKey = '';
-  let cachedPillAvatarUrl = '';
+  let cachedPillAvatarFrames = null;
 
   function syncPillHUD(forceAvatar = false) {
     if (!qtBridge || !qtBridge.updatePillState) return;
@@ -938,19 +972,39 @@
       tagTxt = timer.mode === 'break' ? t('pillBreak') : t('pillFocus');
     }
 
-    const compKey = `${saveData.companion || 'orange_cat'}|${saveData.potStyle || 'auto'}|${
-      timer.bloomedPlant ? timer.bloomedPlant.id : ''
-    }`;
-    let avatarDataUrl;
+    const compId = saveData.companion || (saveData.showCat === false ? 'none' : 'orange_cat');
+    const plantStageKey =
+      compId !== 'none'
+        ? ''
+        : timer.withered
+        ? 'withered'
+        : timer.bloomedPlant
+        ? `bloom:${timer.bloomedPlant.id}`
+        : progress >= 0.8
+        ? 's3'
+        : progress >= 0.5
+        ? 's2'
+        : progress >= 0.2
+        ? 's1'
+        : 's0';
+    const compKey = `${compId}|${saveData.potStyle || 'auto'}|${plantStageKey}`;
+
+    let sendAvatarFrames = null;
     if ((forceAvatar || compKey !== lastPillAvatarKey) && stageRenderer && $('pill-avatar-canvas')) {
       try {
-        stageRenderer.drawPillAvatar();
-        cachedPillAvatarUrl = $('pill-avatar-canvas').toDataURL('image/png');
+        const cv = $('pill-avatar-canvas');
+        const poses = compId !== 'none' ? ['idle', 'alt', 'blink', 'happy'] : ['idle'];
+        const frames = {};
+        poses.forEach((pose) => {
+          stageRenderer.drawPillAvatar(pose);
+          frames[pose] = cv.toDataURL('image/png');
+        });
+        // Restore crisp open-eyed idle pose on fallback DOM canvas
+        stageRenderer.drawPillAvatar('idle');
+        cachedPillAvatarFrames = frames;
         lastPillAvatarKey = compKey;
+        sendAvatarFrames = frames;
       } catch (_) {}
-    }
-    if (cachedPillAvatarUrl) {
-      avatarDataUrl = cachedPillAvatarUrl;
     }
 
     hostAPI.updatePillState({
@@ -971,7 +1025,9 @@
       textSub: cs.getPropertyValue('--text-sub').trim() || '#a9baa9',
       btnText: cs.getPropertyValue('--btn-text').trim() || '#132114',
       pillScale: Number(saveData.pillScale) || 1.0,
-      ...(avatarDataUrl ? { avatarDataUrl } : {}),
+      ...(sendAvatarFrames
+        ? { avatarFrames: sendAvatarFrames, avatarDataUrl: sendAvatarFrames.idle }
+        : {}),
     });
   }
 
@@ -998,7 +1054,7 @@
     });
     updateWeatherChips();
     updateSceneQuickButton();
-    syncPillHUD(true);
+    syncPillHUD(false);
   }
 
   function updateSceneQuickButton() {
@@ -2319,15 +2375,17 @@
 
     $('btn-harvest-next').addEventListener('click', () => {
       $('harvest-banner').classList.remove('show');
-      const shouldAutoBreak =
-        saveData.autoBreak && timer.mode === 'focus' && timer.totalSec >= MIN_FORMAL_FOCUS_SEC;
+      if (timer.autoBreakTimeout) {
+        enterAutoBreakNow(false);
+        return;
+      }
+      if (timer.mode === 'break' && timer.running) {
+        return;
+      }
+      const shouldAutoBreak = saveData.autoBreak && timer.mode === 'focus' && !cycle.active;
       timer.bloomedPlant = null;
       if (shouldAutoBreak) {
-        document.querySelectorAll('#preset-chips .chip').forEach((c) => c.classList.remove('active'));
-        const shortBreakChip = document.querySelector('#preset-chips [data-mode="break"][data-sec="300"]');
-        if (shortBreakChip) shortBreakChip.classList.add('active');
-        selectPreset('break', 300);
-        showToast(t('toastAutoBreakReady'));
+        enterAutoBreakNow(false);
       } else {
         timer.remainingSec = timer.totalSec;
         timer.waterBoostUsedSec = 0;

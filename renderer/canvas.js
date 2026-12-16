@@ -89,7 +89,7 @@
       petLines: [
         '喵呜～今天也要一起加油哦！',
         '呼噜呼噜…蹭蹭你的手心～',
-        '窗台好暖和，陪你一起专注！',
+        '这里好暖和，陪你一起专注！',
       ],
       startLines: ['喵！专注模式启动，帮你盯梢！', '开始种花咯～不许偷偷摸鱼喵！'],
       bloomLines: ['喵呜！！花开啦，太棒了！', '好漂亮的花呀，奖励摸摸头喵～'],
@@ -114,7 +114,7 @@
       sfx: 'meow',
       petLines: [
         '辛苦啦～先喝口热茶吧♪',
-        '一直在窗台为你加油哦！',
+        '一直在旁边为你加油哦！',
         '欸嘿嘿…被摸头有点害羞喵♡',
       ],
       startLines: ['收到！已开启元气应援模式♪', '加油，在旁边守着你哦！'],
@@ -126,7 +126,7 @@
       icon: '🦊',
       sfx: 'bell',
       petLines: [
-        '吾乃温室守护狐灵，赐汝好运！',
+        '吾乃花田守护狐灵，赐汝好运！',
         '狐火微暖，愿君心境如水澄明。',
         '唔…摸耳朵的话，就多送你一点灵气吧！',
       ],
@@ -2020,8 +2020,9 @@
       }
     }
 
-    // Compact live pixel portrait for the ultra-mini Pill Widget bar (28x28 logical pixels)
-    drawPillAvatar() {
+    // Compact deterministic pixel portrait for the ultra-mini Pill HUD (28x28 logical pixels)
+    // pose: 'idle' | 'alt' | 'blink' | 'happy' (never freezes on random mid-blink frames!)
+    drawPillAvatar(pose = 'idle') {
       const cv = this.pillCanvas;
       const ctx = this.pillCtx;
       if (!cv || !ctx) return;
@@ -2037,7 +2038,7 @@
       const compId = this.state.companion || (this.state.showCat ? 'orange_cat' : 'none');
       if (compId !== 'none') {
         const yBase = compId === 'orange_cat' || compId === 'kitsune' ? 24 : 27;
-        this.drawCompanion(ctx, compId, 3, yBase);
+        this.drawCompanion(ctx, compId, 3, yBase, pose || 'idle');
       } else {
         // When companion is hidden, show the live growing sprout/plant!
         let sprite = global.PixelPlants.GROWTH_STAGES[1];
@@ -2047,29 +2048,40 @@
         else if (this.state.progress >= 0.5) sprite = global.PixelPlants.GROWTH_STAGES[2];
         else if (this.state.progress >= 0.2) sprite = global.PixelPlants.GROWTH_STAGES[1];
         else sprite = global.PixelPlants.GROWTH_STAGES[0];
-        drawPixelPot(ctx, 14, 17, 1, 'terracotta');
+        const rarityInfo = global.PixelPlants.RARITIES[sprite.rarity];
+        const potStyle =
+          this.state.potStyle && this.state.potStyle !== 'auto'
+            ? this.state.potStyle
+            : (rarityInfo && rarityInfo.potStyle) || 'terracotta';
+        drawPixelPot(ctx, 14, 17, 1, potStyle);
         drawPixelSprite(ctx, sprite, 6, 2, 1);
       }
     }
 
-    drawCompanion(ctx, compId, x, sillY) {
+    drawCompanion(ctx, compId, x, sillY, poseOverride = null) {
       if (compId === 'witch_girl') {
-        this.drawWitchGirl(ctx, x + 2, sillY);
+        this.drawWitchGirl(ctx, x + 2, sillY, poseOverride);
       } else if (compId === 'neko_maid') {
-        this.drawNekoMaid(ctx, x + 2, sillY);
+        this.drawNekoMaid(ctx, x + 2, sillY, poseOverride);
       } else if (compId === 'kitsune') {
-        this.drawKitsune(ctx, x, sillY);
+        this.drawKitsune(ctx, x, sillY, poseOverride);
       } else {
-        this.drawPixelCat(ctx, x + 2, sillY);
+        this.drawPixelCat(ctx, x + 2, sillY, poseOverride);
       }
     }
 
     // Companion 2: Hand-crafted 20x24 Pixel Art Star Witch
-    drawWitchGirl(ctx, x, sillY) {
-      const happy = this.time < this.catHappyUntil;
-      const bounce = this._getCompanionBounce();
-      const hover = bounce !== 0 ? bounce : Math.round(Math.sin(this.time * 2.6) * 1);
-      const blink = !happy && Math.sin(this.time * 0.85) > 0.96;
+    drawWitchGirl(ctx, x, sillY, poseOverride = null) {
+      const happy = poseOverride ? poseOverride === 'happy' : this.time < this.catHappyUntil;
+      const bounce = poseOverride ? 0 : this._getCompanionBounce();
+      const hover = poseOverride
+        ? poseOverride === 'alt'
+          ? -1
+          : 0
+        : bounce !== 0
+        ? bounce
+        : Math.round(Math.sin(this.time * 2.6) * 1);
+      const blink = poseOverride ? poseOverride === 'blink' : !happy && Math.sin(this.time * 0.85) > 0.96;
       const ox = x - 1;
       const oy = sillY - 24 + hover;
 
@@ -2153,24 +2165,37 @@
         ctx.fillRect(ox + 11, oy + 10, 1, 1);
       }
 
-      // Glowing golden star wand floating by left hand
-      ctx.fillStyle = '#5c3c28';
+      // Glowing golden star wand floating by left hand (with warm amber outline for crisp light-theme visibility!)
+      ctx.fillStyle = '#3b2416';
       ctx.fillRect(ox + 1, oy + 12, 1, 8);
-      const starGlow = Math.sin(this.time * 7.5) > 0;
-      ctx.fillStyle = starGlow ? 'rgba(255, 240, 168, 0.32)' : 'rgba(255, 209, 102, 0.18)';
+      ctx.fillStyle = '#6b442a';
+      ctx.fillRect(ox + 1, oy + 13, 1, 6);
+
+      const starGlow = poseOverride
+        ? poseOverride === 'alt' || poseOverride === 'happy'
+        : Math.sin(this.time * 7.5) > 0;
+      ctx.fillStyle = starGlow ? 'rgba(245, 184, 46, 0.30)' : 'rgba(230, 160, 32, 0.20)';
       ctx.fillRect(ox - 1, oy + 7, 5, 5);
-      ctx.fillStyle = starGlow ? '#fff9d6' : '#ffd166';
+      // Warm bronze-amber outline keeps the star sharp on both white & dark themes
+      ctx.fillStyle = '#a35d14';
+      ctx.fillRect(ox, oy + 7, 3, 5);
+      ctx.fillRect(ox - 1, oy + 8, 5, 3);
+      // Rich saturated gold 4-point star
+      ctx.fillStyle = starGlow ? '#ffcf40' : '#f0a81e';
       ctx.fillRect(ox, oy + 8, 3, 3);
       ctx.fillRect(ox + 1, oy + 7, 1, 5);
       ctx.fillRect(ox - 1, oy + 9, 5, 1);
+      // Sparkling core highlight
+      ctx.fillStyle = starGlow ? '#fff7c2' : '#ffe380';
+      ctx.fillRect(ox + 1, oy + 9, 1, 1);
     }
 
     // Companion 3: Hand-crafted 20x24 Pixel Art Neko Maid (fluffy ears, ruffled lace headdress,
     // shaded pink twin-tails, sparkling eyes, puffed maid sleeves, flared skirt & swaying cat tail!)
-    drawNekoMaid(ctx, x, sillY) {
-      const happy = this.time < this.catHappyUntil;
-      const bounce = this._getCompanionBounce();
-      const blink = !happy && Math.sin(this.time * 0.92) > 0.96;
+    drawNekoMaid(ctx, x, sillY, poseOverride = null) {
+      const happy = poseOverride ? poseOverride === 'happy' : this.time < this.catHappyUntil;
+      const bounce = poseOverride ? 0 : this._getCompanionBounce();
+      const blink = poseOverride ? poseOverride === 'blink' : !happy && Math.sin(this.time * 0.92) > 0.96;
       const ox = x - 1;
       const oy = sillY - 24 + bounce;
 
@@ -2179,7 +2204,13 @@
       ctx.fillRect(ox + 3, sillY - 1, 14, 2);
 
       // Gently swaying pink cat tail tucked behind right side
-      const wag = Math.round(Math.sin(this.time * (happy ? 10 : 2.8)) * 1.3);
+      const wag = poseOverride
+        ? poseOverride === 'alt'
+          ? 1
+          : poseOverride === 'happy'
+          ? -1
+          : 0
+        : Math.round(Math.sin(this.time * (happy ? 10 : 2.8)) * 1.3);
       ctx.fillStyle = '#9e4766';
       ctx.fillRect(ox + 16, oy + 16, 3, 2);
       ctx.fillRect(ox + 18, oy + 12 + wag, 2, 5);
@@ -2270,28 +2301,37 @@
     }
 
     // Companion 4: Hand-crafted 20x18 Pixel Art Shrine White Fox (cute compact proportions matching cat!)
-    drawKitsune(ctx, x, sillY) {
-      const happy = this.time < this.catHappyUntil;
-      const bounce = this._getCompanionBounce();
-      const blink = !happy && Math.sin(this.time * 0.88) > 0.96;
+    drawKitsune(ctx, x, sillY, poseOverride = null) {
+      const happy = poseOverride ? poseOverride === 'happy' : this.time < this.catHappyUntil;
+      const bounce = poseOverride ? 0 : this._getCompanionBounce();
+      const blink = poseOverride ? poseOverride === 'blink' : !happy && Math.sin(this.time * 0.88) > 0.96;
       const ox = x - 1;
       const oy = sillY - 18 + bounce;
 
       ctx.fillStyle = 'rgba(18, 18, 28, 0.35)';
       ctx.fillRect(ox + 1, sillY - 1, 17, 2);
 
-      // Floating cyan fox-fire orbs
-      const fy1 = Math.round(Math.sin(this.time * 3.4) * 1.5);
-      const fy2 = Math.round(Math.cos(this.time * 3.1) * 1.5);
-      ctx.fillStyle = 'rgba(110, 232, 255, 0.34)';
+      // Floating cyan fox-fire orbs (with vivid teal halo for light-theme readability)
+      const fy1 = poseOverride ? (poseOverride === 'alt' ? -1 : 0) : Math.round(Math.sin(this.time * 3.4) * 1.5);
+      const fy2 = poseOverride ? (poseOverride === 'alt' ? 1 : 0) : Math.round(Math.cos(this.time * 3.1) * 1.5);
+      ctx.fillStyle = 'rgba(42, 168, 214, 0.42)';
       ctx.fillRect(ox - 2, oy + 1 + fy1, 4, 4);
       ctx.fillRect(ox + 17, oy + fy2, 4, 4);
-      ctx.fillStyle = '#a8f9ff';
+      ctx.fillStyle = '#3ec5e8';
       ctx.fillRect(ox - 1, oy + 2 + fy1, 2, 2);
       ctx.fillRect(ox + 18, oy + 1 + fy2, 2, 2);
+      ctx.fillStyle = '#e0fcff';
+      ctx.fillRect(ox - 1, oy + 2 + fy1, 1, 1);
+      ctx.fillRect(ox + 18, oy + 1 + fy2, 1, 1);
 
       // Fluffy wagging white fox tail with crimson tip
-      const wag = Math.round(Math.sin(this.time * (happy ? 10 : 2.4)) * 1.3);
+      const wag = poseOverride
+        ? poseOverride === 'alt'
+          ? 1
+          : poseOverride === 'happy'
+          ? -1
+          : 0
+        : Math.round(Math.sin(this.time * (happy ? 10 : 2.4)) * 1.3);
       ctx.fillStyle = '#47435c';
       ctx.fillRect(ox + 14, oy + 9 + wag, 5, 6);
       ctx.fillRect(ox + 15, oy + 7 + wag, 4, 3);
@@ -2370,10 +2410,10 @@
     }
 
     // Companion 1: Hand-crafted 20x18 Pixel Art Orange Tabby Cat
-    drawPixelCat(ctx, x, sillY) {
-      const happy = this.time < this.catHappyUntil;
-      const bounce = this._getCompanionBounce();
-      const blink = !happy && Math.sin(this.time * 0.9) > 0.96;
+    drawPixelCat(ctx, x, sillY, poseOverride = null) {
+      const happy = poseOverride ? poseOverride === 'happy' : this.time < this.catHappyUntil;
+      const bounce = poseOverride ? 0 : this._getCompanionBounce();
+      const blink = poseOverride ? poseOverride === 'blink' : !happy && Math.sin(this.time * 0.9) > 0.96;
       const ox = x - 1;
       const oy = sillY - 17 + bounce;
 
@@ -2381,7 +2421,13 @@
       ctx.fillRect(ox + 1, sillY - 1, 18, 2);
 
       // Fluffy striped wagging cat tail
-      const wag = Math.round(Math.sin(this.time * (happy ? 10 : 2.6)) * 1.4);
+      const wag = poseOverride
+        ? poseOverride === 'alt'
+          ? 1
+          : poseOverride === 'happy'
+          ? -1
+          : 0
+        : Math.round(Math.sin(this.time * (happy ? 10 : 2.6)) * 1.4);
       ctx.fillStyle = '#572d14';
       ctx.fillRect(ox + 15, oy + 10, 4, 3);
       ctx.fillRect(ox + 17, oy + 6 + wag, 3, 6);

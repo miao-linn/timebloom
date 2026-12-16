@@ -77,6 +77,9 @@ class PillHUDWindow(QtWidgets.QWidget):
             "btnText": "#132114",
         }
         self._avatar_pm: Optional[QtGui.QPixmap] = None
+        self._avatar_frames: dict[str, QtGui.QPixmap] = {}
+        self._avatar_pose: str = "idle"
+        self._avatar_step: int = 0
         self._last_avatar_url: str = ""
 
         # Smooth hover reveal animation (0.0 = digits + thin bar only, 1.0 = full pill card)
@@ -112,6 +115,12 @@ class PillHUDWindow(QtWidgets.QWidget):
         self._pet_timer.setInterval(30)
         self._pet_timer.timeout.connect(self._step_pet_anim)
 
+        # Gentle living companion animation (tail sway / hover / natural blink) ONLY while card is revealed!
+        # Automatically stops whenever mouse moves away -> 0% background CPU.
+        self._avatar_timer = QtCore.QTimer(self)
+        self._avatar_timer.setSingleShot(True)
+        self._avatar_timer.timeout.connect(self._step_avatar_idle)
+
         self._scale_badge_timer = QtCore.QTimer(self)
         self._scale_badge_timer.setSingleShot(True)
         self._scale_badge_timer.setInterval(950)
@@ -133,9 +142,43 @@ class PillHUDWindow(QtWidgets.QWidget):
 
     def _set_reveal(self, val: float) -> None:
         self._reveal = max(0.0, min(1.0, float(val)))
+        if self._reveal <= 0.01:
+            self._stop_avatar_idle()
+        elif self.isVisible() and not self._avatar_timer.isActive() and len(self._avatar_frames) > 1:
+            self._start_avatar_idle()
         self.update()
 
     reveal = pyqtProperty(float, fget=_get_reveal, fset=_set_reveal)
+
+    def _start_avatar_idle(self) -> None:
+        if len(self._avatar_frames) <= 1 or self._reveal <= 0.01 or not self.isVisible():
+            return
+        self._avatar_pose = "idle"
+        self._avatar_step = 0
+        self._avatar_timer.start(520)
+
+    def _stop_avatar_idle(self) -> None:
+        self._avatar_timer.stop()
+        self._avatar_pose = "idle"
+
+    def _step_avatar_idle(self) -> None:
+        if not self.isVisible() or self._reveal <= 0.01 or len(self._avatar_frames) <= 1:
+            self._avatar_pose = "idle"
+            return
+        if self._avatar_pose == "blink":
+            self._avatar_pose = "idle"
+            self._avatar_timer.start(520)
+        else:
+            self._avatar_step += 1
+            # Occasional crisp 160ms natural blink every ~3.8s, otherwise gentle 540ms sway/float
+            if self._avatar_step >= 7 and "blink" in self._avatar_frames:
+                self._avatar_step = 0
+                self._avatar_pose = "blink"
+                self._avatar_timer.start(160)
+            else:
+                self._avatar_pose = "alt" if self._avatar_pose == "idle" and "alt" in self._avatar_frames else "idle"
+                self._avatar_timer.start(540)
+        self.update()
 
     def _animate_reveal(self, target: float) -> None:
         self._anim.stop()
@@ -180,9 +223,22 @@ class PillHUDWindow(QtWidgets.QWidget):
             self._on_scale_changed(self._scale)
         self.update()
 
+    @staticmethod
+    def _decode_data_url_pixmap(url: str) -> Optional[QtGui.QPixmap]:
+        try:
+            if isinstance(url, str) and "," in url:
+                raw = base64.b64decode(url.split(",", 1)[1])
+                pm = QtGui.QPixmap()
+                if pm.loadFromData(raw, "PNG"):
+                    return pm
+        except Exception:
+            pass
+        return None
+
     def update_state(self, data: dict) -> None:
         if not isinstance(data, dict):
             return
+        avatar_frames = data.pop("avatarFrames", None)
         avatar_url = data.pop("avatarDataUrl", None)
         saved_scale = data.pop("pillScale", None)
         self._state.update(data)
@@ -190,16 +246,31 @@ class PillHUDWindow(QtWidgets.QWidget):
         if isinstance(saved_scale, (int, float)) and abs(float(saved_scale) - self._scale) > 0.01:
             self.apply_scale(float(saved_scale), notify=False, show_badge=False)
 
-        if avatar_url and avatar_url != self._last_avatar_url:
-            self._last_avatar_url = avatar_url
-            try:
-                if "," in avatar_url:
-                    raw = base64.b64decode(avatar_url.split(",", 1)[1])
-                    pm = QtGui.QPixmap()
-                    if pm.loadFromData(raw, "PNG"):
-                        self._avatar_pm = pm
-            except Exception:
-                pass
+        if isinstance(avatar_frames, dict) and avatar_frames:
+            idle_sig = str(avatar_frames.get("idle") or "")
+            if idle_sig and idle_sig != self._last_avatar_url:
+                decoded: dict[str, QtGui.QPixmap] = {}
+                for pose, url in avatar_frames.items():
+                    pm = self._decode_data_url_pixmap(url)
+                    if pm is not None:
+                        decoded[str(pose)] = pm
+                if decoded:
+                    self._avatar_frames = decoded
+                    self._avatar_pm = decoded.get("idle") or next(iter(decoded.values()))
+                    self._last_avatar_url = idle_sig
+                    self._avatar_pose = "idle"
+                    if self.isVisible() and self._reveal > 0.01:
+                        if len(self._avatar_frames) > 1:
+                            self._start_avatar_idle()
+                        else:
+                            self._stop_avatar_idle()
+        elif avatar_url and avatar_url != self._last_avatar_url:
+            pm = self._decode_data_url_pixmap(avatar_url)
+            if pm is not None:
+                self._last_avatar_url = avatar_url
+                self._avatar_pm = pm
+                self._avatar_frames = {"idle": pm}
+                self._stop_avatar_idle()
         self.update()
 
     def apply_pin(self, pinned: bool) -> None:
@@ -231,6 +302,10 @@ class PillHUDWindow(QtWidgets.QWidget):
         super().showEvent(event)
         self._ensure_taskbar_minbox()
 
+    def hideEvent(self, event: QtGui.QHideEvent) -> None:
+        super().hideEvent(event)
+        self._stop_avatar_idle()
+
     def show_hud(self, pinned: bool = False) -> None:
         self._state["pinned"] = bool(pinned)
         if not self._has_positioned:
@@ -252,6 +327,7 @@ class PillHUDWindow(QtWidgets.QWidget):
         self._ensure_taskbar_minbox()
         self.apply_pin(pinned)
         self.raise_()
+        self._start_avatar_idle()
         self.update()
         self._intro_timer.start()
 
@@ -431,19 +507,30 @@ class PillHUDWindow(QtWidgets.QWidget):
             # Top 2px theme accent bar
             p.fillRect(2, 2, self.HUD_W - 4, 2, accent)
 
-            # Left companion avatar frame
+            # Left companion avatar frame (soft tinted inset on light themes so white/gold pixels pop!)
             av = self._avatar_rect
-            p.fillRect(av, bg_card)
+            av_bg = bg_deep if st.get("isLight") else bg_card
+            p.fillRect(av, av_bg)
             av_border = QtGui.QColor("#f4c552") if self._hover_btn == "avatar" else border_col
             p.setPen(QtGui.QPen(av_border, 2))
             p.drawRect(av.adjusted(1, 1, -1, -1))
-            if self._avatar_pm is not None and not self._avatar_pm.isNull():
-                scaled = self._avatar_pm.scaled(42, 42, Qt.KeepAspectRatio, Qt.FastTransformation)
-                bounce_y = 0
-                if self._pet_start_ts > 0:
-                    el = time.monotonic() - self._pet_start_ts
-                    if 0.0 <= el < 0.78:
-                        bounce_y = int(round(abs(math.sin((el / 0.78) * math.pi * 3)) * -5))
+            active_pm = self._avatar_pm
+            bounce_y = 0
+            is_petting = False
+            if self._pet_start_ts > 0:
+                el = time.monotonic() - self._pet_start_ts
+                if 0.0 <= el < 0.78:
+                    is_petting = True
+                    bounce_y = int(round(abs(math.sin((el / 0.78) * math.pi * 3)) * -5))
+            if self._avatar_frames:
+                if is_petting and "happy" in self._avatar_frames:
+                    active_pm = self._avatar_frames["happy"]
+                elif self._avatar_pose in self._avatar_frames:
+                    active_pm = self._avatar_frames[self._avatar_pose]
+                elif "idle" in self._avatar_frames:
+                    active_pm = self._avatar_frames["idle"]
+            if active_pm is not None and not active_pm.isNull():
+                scaled = active_pm.scaled(42, 42, Qt.KeepAspectRatio, Qt.FastTransformation)
                 px = av.x() + (av.width() - scaled.width()) // 2
                 py = av.y() + (av.height() - scaled.height()) // 2 + bounce_y
                 p.save()
