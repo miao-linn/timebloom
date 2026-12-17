@@ -39,7 +39,7 @@ Shrink it into a transparent floating countdown while you work or study with zer
   - Includes **5 built-in presets** plus unlimited **custom mixes** (auto-deduplicated), dynamically synced with scene weather particles.
 
 - **📊 Focus Stats, Heatmap & Collectible Pixel Rewards**
-  - Track today's focus time, daily goals, streaks, a 7-day bar chart, and a **16-week GitHub-style focus heatmap**.
+  - Track today's focus time, daily goals, streaks, a 7-day bar chart, and a **16-week focus heatmap**.
   - Every 10+ minute focus session rewards you with one of **20 collectible pixel plants** across 4 rarities (longer sessions boost rare odds; a quick 10s trial mode is included), plus playful interactive watering (`-3–5s` boost).
 
 - **🎨 12 Animated Scenes, 4 Companions & 12 Bilingual Themes**
