@@ -2,9 +2,9 @@
 
 [简体中文](README.md) | [English](README.en.md)
 
-**Timebloom** is a cozy, offline-first Windows desktop Pomodoro timer, procedural ambient soundscape mixer, and collectible pixel-art focus garden.
+**Timebloom** is a cozy, offline-first Windows desktop Pomodoro timer featuring a click-through floating Pill HUD, a real-time procedural ambient soundscape mixer, and lighthearted pixel-art focus rewards.
 
-Turn every focused session into a blooming pixel plant — accompanied by 12 animated atmospheric scenes, interactive desk companions, custom focus–break cycles, and a zero-download Web Audio soundscape mixer.
+Shrink it into a transparent floating countdown while you work or study with zero-download Web Audio soundscapes — and enjoy a fresh pixel bloom as a gentle reward after every completed focus session.
 
 ---
 
@@ -22,35 +22,30 @@ Turn every focused session into a blooming pixel plant — accompanied by 12 ani
 
 ## ✨ Features
 
-- **🌱 Focus-Driven Pixel Garden**
-  - **20 collectible plant species** across 4 rarities (Common, Rare, Epic, Legendary), plus a 4-stage live growth animation and 7 customizable pot styles.
-  - **Longer focus = higher rarity odds** (sessions of 10+ minutes unlock Almanac entries and garden stats; a quick 10s trial sprout mode is included for instant preview).
-  - **Interactive watering**: Give your sprout a splash during focus to shave **3–5 seconds** off the remaining timer (capped at 10% per session, with a playful overwatering cooldown).
-  - **Gardener Level, Almanac & Focus Heatmap**: Track total focus time, daily goals, streaks, a 16-week GitHub-style focus garden heatmap, and activity tags (`Coding`, `Study`, `Reading`, `Writing`, `Work`).
-  - **Offline Focus Quotes**: Subtle, clickable bilingual encouragement strip right below the timer (toggleable in Settings).
+- **⏱️ Flexible Pomodoro Timer, Auto-Break & Focus–Break Cycles**
+  - Wall-clock accurate timer (zero background drift) with built-in & custom duration presets (auto-deduplicated).
+  - **Auto-start Short Break**: Optionally transition automatically into a 5-minute break as soon as focus completes.
+  - **🔁 Focus–Break Cycle Mode**: Configure custom `Focus X min → Break Y min × N rounds` (or infinite) loops with automatic phase transitions.
+  - Supports focus activity tags (`Coding`, `Study`, `Reading`, `Writing`, `Work`) and a toggleable offline focus-quote bar.
 
-- **🪟 12 Animated Scenes & 4 Desk Companions**
-  - Switch between **12 hand-crafted pixel scenes**: *Sunlit Greenhouse, Sakura Shrine, Sunset Classroom, Rainy City, Seaside Cottage, Snowy Cabin, Starry Terrace, Bamboo Tea Room, Night Train, Autumn Ginkgo, Deep-Sea Sub,* and *Sky Airship*.
-  - **Focus Cameo Easter Eggs**: Pixel shooting stars, glowing butterflies, and floating wish lanterns occasionally drift by during focus — click to catch them for `+15 EXP` and a cozy fortune.
-  - Choose an **interactive pixel companion** to keep you company: *Orange Cat, Little Witch, Neko Maid,* or *Fox Spirit* — click to pet them for chiptune reactions and cozy dialogue.
+- **💊 Click-Through Floating Pill HUD & 3 Window Modes**
+  - **Translucent Floating Pill HUD (Daily Driver)**: Stays completely background-free and click-through while idle — showing only crisp outlined countdown digits and a 3px progress line; smoothly reveals the full themed card, living companion, and controls on hover, with **75%–150% scroll-wheel scaling** and middle-click reset.
+  - Also includes **Full Window** (`960×656`) and **Mini Widget** (`280×372`, with quick master volume control).
+  - Native Win32 DWM frameless experience: smooth Windows minimize/maximize/restore animations, 8-edge resize, Aero Snap, double-click titlebar maximize/restore, single-instance guard, Always-on-Top, automatic GPU sleep in tray/pill mode, optional **Start with Windows**, and one-click Desktop shortcut.
 
 - **🎧 9-Channel Offline Ambient Mixer (Web Audio API)**
   - 100% procedurally synthesized in real time — **zero external audio files, zero network requests**.
   - Mix *Soft Rain, Fireplace, Forest Wind, Mech Keys, Night Cafe, Night Crickets, Ocean Waves, Wind Chimes,* and *Music Box*.
-  - Includes **5 built-in presets** plus unlimited **custom soundscape presets** (with automatic deduplication).
-  - Sound channels dynamically drive canvas weather particles (falling rain, fireplace embers, drifting leaves, snow, blossoms, and glowing notes).
+  - Includes **5 built-in presets** plus unlimited **custom mixes** (auto-deduplicated), dynamically synced with scene weather particles.
 
-- **⏱️ Flexible Pomodoro Timer & Focus–Break Cycles**
-  - Wall-clock accurate timer (no background drift) with built-in & custom duration presets.
-  - **🔁 Focus–Break Cycle Mode**: Configure custom `Focus X min → Break Y min × N rounds` loops with automatic transitions.
+- **📊 Focus Stats, Heatmap & Collectible Pixel Rewards**
+  - Track today's focus time, daily goals, streaks, a 7-day bar chart, and a **16-week GitHub-style focus heatmap**.
+  - Every 10+ minute focus session rewards you with one of **20 collectible pixel plants** across 4 rarities (longer sessions boost rare odds; a quick 10s trial mode is included), plus playful interactive watering (`-3–5s` boost).
 
-- **🖥️ Native Desktop Experience (3 Window Modes)**
-  - **Full Window** (`960×656`), **Mini Pot Widget** (`280×372`), and **Translucent Floating Pill HUD** (background-free & click-through around the outlined countdown + thin progress line while idle; smoothly reveals the full themed companion card on hover, with **75%–150% scroll-wheel scaling** and middle-click reset).
-  - Native Win32 DWM frameless window: smooth Windows minimize/maximize/restore animations, 8-edge resize, Aero Snap, double-click titlebar maximize/restore, single-instance guard, Always-on-Top, background GPU-sleep in tray/pill mode, optional **Start with Windows**, and one-click Desktop shortcut creation.
-
-- **🎨 12 Original Themes & Live Bilingual UI**
-  - **5 Light Themes** & **7 Dark Themes** (including soft gradient palettes).
-  - **Instant Chinese / English (`中文 / EN`) switching** inside Settings — updates the entire UI, plant almanac, companions, and Windows System Tray menu immediately without restarting.
+- **🎨 12 Animated Scenes, 4 Companions & 12 Bilingual Themes**
+  - Switch between **12 hand-crafted pixel backdrops** (*Sunlit Greenhouse, Sakura Shrine, Sunset Classroom, Rainy City, Seaside Cottage, Snowy Cabin, Starry Terrace, Bamboo Tea Room, Night Train, Autumn Ginkgo, Deep-Sea Sub,* and *Sky Airship*) with clickable focus cameo Easter eggs (shooting star, glowing butterfly, wish lantern).
+  - Pick from **4 interactive pixel companions** (*Orange Cat, Little Witch, Neko Maid,* or *Fox Spirit*, or rest) — alive in both the main stage and Pill HUD.
+  - **5 Light Themes + 7 Dark/Gradient Themes** and **instant Chinese / English (`中文 / EN`) switching** inside Settings (including Windows System Tray menu).
 
 ---
 
