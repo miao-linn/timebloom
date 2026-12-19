@@ -64,7 +64,7 @@ Shrink it into a transparent floating countdown while you work or study with zer
 
 ```powershell
 # Clone the repository
-git clone https://github.com/<your-username>/timebloom.git
+git clone https://github.com/miao-linn/timebloom.git
 cd timebloom
 
 # Create virtual environment and install dependencies

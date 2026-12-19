@@ -64,7 +64,7 @@
 
 ```powershell
 # 克隆仓库
-git clone https://github.com/<your-username>/timebloom.git
+git clone https://github.com/miao-linn/timebloom.git
 cd timebloom
 
 # 创建虚拟环境并安装
