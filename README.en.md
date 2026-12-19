@@ -12,10 +12,10 @@ Shrink it into a transparent floating countdown while you work or study with zer
 
 | Dark Gradient · Starry Terrace & Sound Mixer | Light Theme · Sakura Shrine & Decor Studio |
 | :---: | :---: |
-| ![Dark Theme Preview](docs/preview-dark.png) | ![Light Theme Preview](docs/preview-light.png) |
+| ![Dark Theme Preview](docs/preview-dark-en.png) | ![Light Theme Preview](docs/preview-light-en.png) |
 
 <p align="center">
-  <img src="docs/preview-widgets.png" alt="Mini Pot Widget and Compact Pill Bar" width="640" />
+  <img src="docs/preview-widgets-en.png" alt="Mini Widget and Floating Pill HUD" width="640" />
 </p>
 
 ---
